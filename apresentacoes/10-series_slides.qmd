@@ -1,0 +1,192 @@
+---
+title: "Análise exploratória de séries temporais"
+subtitle: "Saúde e Ambiente no R — Módulo 10"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## Por que a série exige método próprio
+
+<div style="font-size: 80%;">
+
+- Observações próximas no tempo não são independentes.
+- Variância, tendência e sazonalidade podem mudar ao longo da série.
+- Dengue e focos podem subir juntos apenas por compartilharem o calendário.
+- `lm(casos ~ tempo)` tende a produzir erro-padrão otimista.
+- Escolher `lag 1` por conveniência pode perder a defasagem real.
+
+</div>
+
+## A série do curso
+
+- Casos mensais de dengue no estado do Rio de Janeiro.
+- Período: 2015–2023.
+- Agregação a partir do painel município-mês.
+- Variáveis de apoio: focos, chuva e temperatura.
+
+```r
+serie <- painel |>
+  summarise(casos = sum(casos, na.rm = TRUE),
+            focos = sum(n_focos, na.rm = TRUE),
+            chuva = mean(precip, na.rm = TRUE),
+            temp = mean(t2m, na.rm = TRUE),
+            .by = ano_mes) |>
+  arrange(ano_mes)
+```
+
+## O que observar na série bruta
+
+<div style="font-size: 80%;">
+
+- **Sazonalidade:** picos recorrentes no primeiro semestre.
+- **Tendência:** não há crescimento monotônico consistente.
+- **Heterocedasticidade:** a amplitude dos picos varia com o nível.
+- Anos epidêmicos, como 2019 e 2023, se destacam.
+
+</div>
+
+## Decomposição STL
+
+- STL separa a série observada em tendência, sazonalidade e resíduo.
+- A tendência representa variação de longo prazo.
+- A sazonalidade representa o calendário que se repete.
+- O resíduo é a variação não explicada por esses componentes.
+
+```r
+decomp <- serie |>
+  tsibble::as_tsibble(index = ano_mes) |>
+  fable::model(feasts::STL(casos ~ season(window = 13))) |>
+  components()
+```
+
+## A janela sazonal importa
+
+- `window = 13` permite que o ciclo anual mude gradualmente.
+- Janelas menores acompanham mudanças mais rápidas.
+- Janelas maiores impõem sazonalidade mais rígida.
+- Em dengue, mudanças de sorotipo podem alterar o padrão anual.
+
+## Tendência: Mann-Kendall e Sen
+
+<div style="font-size: 80%;">
+
+- Mann-Kendall testa tendência monotônica sem supor normalidade.
+- Sen estima a magnitude pela mediana das inclinações entre pares.
+- No capítulo, a inclinação foi cerca de **−15 casos/mês**.
+- Essa queda é pequena diante da amplitude sazonal, de 3 mil a 40 mil casos.
+
+```r
+mk <- Kendall::MannKendall(ts(serie$casos))
+sen <- trend::sens.slope(ts(serie$casos))
+```
+
+</div>
+
+## Pressuposto: autocorrelação
+
+- Mann-Kendall pressupõe observações não correlacionadas.
+- Séries mensais frequentemente violam esse pressuposto.
+- O teste pode rejeitar a hipótese nula com frequência excessiva.
+- Alternativas: Mann-Kendall modificado, pré-branqueamento ou modelos com autocorrelação.
+- Reporte intervalos de confiança, não apenas p-valores.
+
+## Sazonalidade como calendário { .smaller }
+
+| Pergunta | Ferramenta | Interpretação |
+|:--|:--|:--|
+| O padrão anual se repete? | Perfil médio por mês | Calendário da doença |
+| Este mês foi atípico? | Anomalia padronizada | Desvio do mesmo mês |
+| Há mudança de longo prazo? | Tendência e Sen | Direção e magnitude |
+| Há relação temporal? | CCF em resíduos | Defasagem possível |
+
+## Anomalias: comparar o mesmo mês
+
+- Anomalia = desvio em relação ao esperado para aquele mês.
+- O escore `z` permite comparar meses com escalas diferentes.
+- 2019 e 2023 aparecem como anos excepcionais.
+- 2017 e 2018 mostram baixa transmissão relativa.
+
+```r
+anom <- serie |>
+  mutate(ano = lubridate::year(ano_mes),
+         mes = lubridate::month(ano_mes)) |>
+  group_by(mes) |>
+  mutate(z = (casos - mean(casos)) / sd(casos)) |>
+  ungroup()
+```
+
+## Correlação cruzada: ferramenta e armadilha
+
+- A CCF mede associação em diferentes defasagens.
+- Séries brutas podem mostrar correlação alta por sazonalidade compartilhada.
+- No capítulo, a associação entre fogo e dengue praticamente desaparece nos resíduos.
+- Defasagens positivas são as coerentes com exposição antes do desfecho.
+
+```r
+cc <- ccf(serie$casos, serie$focos,
+          lag.max = 6, plot = FALSE)
+```
+
+## Regra prática para CCF
+
+<div style="font-size: 80%;">
+
+1. Remova tendência e sazonalidade das duas séries.
+2. Use séries estacionárias.
+3. Interprete primeiro as defasagens positivas.
+4. Corrija o problema de múltiplas comparações.
+5. Lembre que CCF é exploratória e não controla confundidores.
+
+</div>
+
+## Defasagens distribuídas
+
+- Um efeito ambiental pode se acumular durante vários meses.
+- DLNM estima a contribuição de cada defasagem e o efeito acumulado.
+- O horizonte de 4 meses é uma hipótese biológica, não uma regra universal.
+- Splines permitem relações não lineares.
+
+```r
+cb <- dlnm::crossbasis(painel$focos_100k, lag = 4,
+                       argvar = list(fun = "lin"),
+                       arglag = list(fun = "ns", knots = 2))
+modelo <- glm(casos ~ cb + ns(tempo, df = 6) +
+                factor(mes) + offset(log(populacao)),
+              family = quasipoisson(), data = painel)
+```
+
+## O que a agregação estadual esconde
+
+- Exposições locais são diluídas na média estadual.
+- Defasagens de 2 a 6 semanas se perdem no mês.
+- Mudanças de notificação podem parecer tendência.
+- Carnaval e férias alteram procura por atendimento.
+- Subnotificação varia no tempo e no espaço.
+
+## Para praticar
+
+1. Refaça o STL com `window = 7` e `window = 25`. O padrão muda?
+2. Calcule Mann-Kendall para focos e compare com dengue.
+3. Repita a CCF nos resíduos para Campos dos Goytacazes. A associação reaparece?
+
+## Resumo
+
+- Séries temporais exigem atenção a tendência, sazonalidade e autocorrelação.
+- STL separa calendário e nível; associações devem ser buscadas nos resíduos.
+- Mann-Kendall e Sen descrevem tendência, mas dependem de pressupostos.
+- Anomalias respondem se um mês foi atípico em relação ao seu calendário.
+- CCF e DLNM ajudam a investigar defasagens sem escolher um lag arbitrário.
+
+Próximo módulo: análise espacial exploratória com mapas temáticos.

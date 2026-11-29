@@ -1,0 +1,225 @@
+## Agregar: de cada fonte para município-mês
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+- Reconhecer que cada fonte chega com uma granularidade diferente (um "tamanho de linha" diferente);
+- Usar as duas chaves do curso: o código IBGE do município e o mês de referência;
+- Escolher a métrica de agregação adequada a cada tipo de variável;
+- Montar a grade completa município-mês antes de juntar qualquer dado;
+- Perceber quando uma junção inflou as linhas do seu banco sem avisar.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 8
+[Clique aqui para acessar a apresentação](apresentacoes/08-agregar_slides.html){target="_blank"}
+:::
+
+## O problema central
+
+Cada fonte deste curso chega em uma granularidade diferente — a palavra quer dizer apenas "qual é o tamanho de uma linha". No SIM, uma linha é um óbito; no BDQueimadas, é uma detecção de satélite; na PAM, é um município em um ano.
+
+| Fonte | Granularidade original | Unidade de tempo | Onde neste curso |
+|:---|:---|:---|:---|
+| SIM (óbitos) | Um registro por óbito | Data do óbito | Capítulo 4 |
+| SIH (internações) | Uma internação (uma AIH) | Mês de competência | Capítulo 4 |
+| SINAN / InfoDengue (dengue) | Uma notificação (SINAN) ou o município (InfoDengue) | Semana epidemiológica | Capítulo 4 |
+| BDQueimadas (fogo) | Uma detecção por passagem de satélite | Dia | Capítulo 5 |
+| PAM / PPM (uso do solo) | Município | Ano | Capítulo 6 |
+| SIDRA (população, renda) | Município | Ano (ou Censo) | Capítulo 7 |
+
+Integrar é reduzir tudo isso a **uma linha por município-mês**, sem perder o significado de nenhuma variável. A grade final tem 92 municípios × 108 meses = **9.936 linhas**, e é ela que o capítulo 9 valida e documenta.
+
+![Fluxo detalhado da integração: cada fonte é agregada à sua chave, validada e só então unida ao painel.](figuras/integracao_tres_grupos.png){#fig-fluxo-detalhado fig-alt="Três grupos de variáveis convergindo para um painel município-mês."}
+
+## As chaves
+
+Juntar dois bancos só funciona se existir uma coluna que signifique a mesma coisa nos dois. Essa coluna é a **chave**. O curso usa duas, e as duas têm armadilhas.
+
+### Chave espacial: o código IBGE de 7 dígitos
+
+O código municipal do IBGE é a única chave espacial aceitável em um painel brasileiro. Ele é estável desde 1997 para municípios existentes, incorpora a UF nos dois primeiros dígitos e não muda com grafia, acentuação ou abreviação.
+
+| Cuidado | Consequência |
+|:---|:---|
+| Código de 6 dígitos (DATASUS antigo) | Precisa do dígito verificador; `microdatasus` já converte |
+| Códigos de municípios criados/desmembrados | Séries anteriores à criação ficam sem correspondência |
+| Nome do município como chave | Falha com acento, caixa e abreviação — nunca use |
+| Código de 7 dígitos como número | Perde o zero à esquerda em UFs com código 1x — use caractere |
+
+### Chave temporal: `ano_mes` e a semana epidemiológica
+
+Para o mensal, o padrão do curso é `ano_mes` como o **primeiro dia do mês** (`as.Date("2015-03-01")`), não como texto. Isso permite ordenar, calcular diferenças e usar `scale_x_date()` sem conversão.
+
+Para dados semanais, o par `(ano, semana_epi)` é obrigatório: `epiweek()` sozinho recicla a cada ano e mistura dezembro com janeiro.
+
+## Agregando cada fonte: a métrica certa
+
+Agregar é juntar várias linhas em uma só. A pergunta é **como** — e a resposta depende do que a variável significa:
+
+| Variável | Métrica | Justificativa |
+|:---|:---|:---|
+| Óbitos, casos, internações | **Soma** | Contagens são aditivas |
+| Focos de queimada | **Soma** + dias distintos | Contagem e frequência medem coisas diferentes |
+| FRP (potência radiativa do fogo) | **Soma** e **média** (com `na.rm`) | Intensidade total e intensidade média |
+| Temperatura, umidade | **Média** (e máx/mín) | Exposição contínua |
+| Precipitação | **Soma** | Acumulado é o que importa |
+| Área agrícola, rebanho | **Valor do ano** | Variável de estoque, não de fluxo |
+| População | **Valor do ano** | Denominador |
+
+Os objetos abaixo vêm dos scripts do projeto e já estão no nível município-mês ou município-semana. Carregue todos antes de seguir.
+
+```{r}
+#| echo: true
+library(dplyr)
+library(tidyr)
+library(lubridate)
+
+dir_proc <- here::here("dados", "processados")
+
+malha  <- readRDS(file.path(dir_proc, "malha_rj.rds"))
+clima  <- readRDS(file.path(dir_proc, "clima_municipio_mes.rds"))
+focos  <- readRDS(file.path(dir_proc, "focos_municipio_mes.rds"))
+dengue <- readRDS(file.path(dir_proc, "dengue_municipio_mes.rds"))
+semana <- readRDS(file.path(dir_proc, "dengue_municipio_semana.rds"))
+uso    <- readRDS(file.path(dir_proc, "uso_solo_municipio.rds"))
+
+glimpse(focos)
+```
+
+O exemplo a seguir é o caso mais comum do curso: a dengue chega por semana epidemiológica e precisa virar mês. Como casos são contagens, a métrica é a soma.
+
+```{r}
+#| echo: true
+#| label: tbl-semana-mes
+#| tbl-cap: "Agregação da dengue de município-semana para município-mês: o número de linhas cai, a soma dos casos não muda."
+
+dengue_mes <- semana |>
+  mutate(ano_mes = floor_date(data, "month")) |>
+  summarise(casos = sum(casos), .by = c(id_municipio, ano_mes))
+
+tibble(
+  Etapa = c("Município-semana (InfoDengue)", "Município-mês (soma das semanas)"),
+  Linhas = c(format(nrow(semana), big.mark = "."),
+             format(nrow(dengue_mes), big.mark = ".")),
+  Casos = c(format(sum(semana$casos), big.mark = "."),
+            format(sum(dengue_mes$casos), big.mark = "."))
+) |>
+  knitr::kable()
+```
+
+A soma dos casos é a mesma antes e depois: isso é o que se espera de uma agregação correta. Se ela mudasse, alguma linha teria ficado de fora ou entrado duas vezes.
+
+::: {.box-dica2}
+**A semana não cabe no mês**
+
+`floor_date(data, "month")` coloca cada semana no mês da sua **data de encerramento**. Uma semana que começa em 28 de janeiro e termina em 3 de fevereiro entra inteira em fevereiro. É uma escolha razoável, mas é uma escolha: os casos daquela semana poderiam ter ocorrido em janeiro. Em séries curtas, o efeito é pequeno; em análises de semanas específicas, não é. Registre a regra no método.
+:::
+
+## A espinha dorsal: a grade completa
+
+O painel não começa pelos dados: começa pela **grade de todas as combinações possíveis** de município e mês. Construir a grade primeiro é o que garante que meses sem nenhum caso apareçam como zero, e não desapareçam.
+
+```{r}
+#| echo: true
+#| label: tbl-grade
+#| tbl-cap: "Dimensões da grade municipal e da base após cada junção."
+
+grade <- expand_grid(
+  id_municipio = malha$id_municipio,
+  ano_mes = seq(as.Date("2015-01-01"), as.Date("2023-12-01"), by = "month")
+) |>
+  mutate(ano = year(ano_mes), mes = month(ano_mes))
+
+# Só as colunas que interessam: juntar tabelas inteiras cria colunas repetidas
+clima_sel  <- clima  |> select(id_municipio, ano_mes, t2m, precip)
+focos_sel  <- focos  |> select(id_municipio, ano_mes, n_focos, frp_soma, dias_com_foco)
+dengue_sel <- dengue |> select(id_municipio, ano_mes, casos, casos_est)
+
+# Cada junção é feita em um objeto novo, para que a contagem de linhas
+# possa ser conferida etapa por etapa.
+p1 <- grade |> left_join(clima_sel,  by = c("id_municipio", "ano_mes"))
+p2 <- p1    |> left_join(focos_sel,  by = c("id_municipio", "ano_mes"))
+base <- p2  |> left_join(dengue_sel, by = c("id_municipio", "ano_mes"))
+
+tibble(
+  Etapa = c("Grade municipal", "+ clima", "+ fogo", "+ dengue"),
+  Linhas = c(nrow(grade), nrow(p1), nrow(p2), nrow(base)),
+  `Ganho de linhas` = c(NA, diff(c(nrow(grade), nrow(p1), nrow(p2), nrow(base))))
+) |>
+  knitr::kable(format.args = list(big.mark = "."))
+```
+
+Se o número de linhas mudasse em qualquer etapa, haveria um problema de cardinalidade (quantas linhas de uma tabela correspondem a quantas da outra). Ele não muda — e essa é a primeira validação.
+
+As variáveis anuais — população, PIB, área agrícola, rebanho — entram depois, pela chave `(id_municipio, ano)`. É o assunto do capítulo 9, porque a população é o denominador de todas as taxas.
+
+## O erro que estraga silenciosamente qualquer painel
+
+A junção muitos-para-muitos é o erro mais comum e o mais difícil de detectar, porque não gera mensagem de erro: gera **linhas duplicadas**.
+
+```{r}
+#| echo: true
+#| label: tbl-explosao
+#| tbl-cap: "Efeito de uma junção mal especificada: o número de linhas antes e depois."
+
+antes <- nrow(focos)
+depois <- nrow(left_join(focos, uso, by = "id_municipio"))
+
+tibble(
+  Operação = c("focos (município-mês)", "focos + uso do solo, sem 'ano' na chave"),
+  Linhas = c(format(antes, big.mark = "."), format(depois, big.mark = ".")),
+  `Fator` = c("—", paste0(round(depois / antes, 1), "×"))
+) |>
+  knitr::kable()
+```
+
+O que aconteceu: `uso` tem **oito linhas por município** (uma por ano). Ao juntar só por `id_municipio`, cada linha de `focos` foi replicada oito vezes. A soma de focos do estado, calculada depois, seria oito vezes maior — e o erro passaria desapercebido em um gráfico de série temporal, porque o formato do gráfico não muda.
+
+## Três verificações obrigatórias após cada junção
+
+Nenhuma das três substitui as outras: cada uma pega um tipo diferente de erro. Rode as três depois de **toda** junção, antes de seguir adiante.
+
+1. `nrow()` não aumentou (ou aumentou exatamente pelo número esperado);
+2. `n_distinct(chave)` é igual a `nrow()`;
+3. `sum(variavel)` antes e depois da junção é igual.
+
+A tabela abaixo aplica as três à base deste capítulo:
+
+```{r}
+#| echo: true
+#| label: tbl-verificacoes
+#| tbl-cap: "As três verificações aplicadas à base deste capítulo."
+
+n_dup <- sum(duplicated(base[c("id_municipio", "ano_mes")]))
+
+tibble(
+  Verificação = c("As linhas não aumentaram",
+                  "A chave (município, mês) é única",
+                  "A soma de casos se preservou"),
+  Antes = c(format(nrow(grade), big.mark = "."), "—",
+            format(sum(dengue_sel$casos), big.mark = ".")),
+  Depois = c(format(nrow(base), big.mark = "."),
+             paste0(n_dup, " duplicatas"),
+             format(sum(base$casos), big.mark = ".")),
+  Situação = c(ifelse(nrow(base) == nrow(grade), "OK", "FALHA"),
+               ifelse(n_dup == 0, "OK", "FALHA"),
+               ifelse(sum(base$casos) == sum(dengue_sel$casos), "OK", "FALHA"))
+) |>
+  knitr::kable()
+```
+
+::: {.box-dica2}
+**O aviso que você não pode ignorar**
+
+Nas versões recentes do `dplyr`, uma junção muitos-para-muitos emite o aviso `Detected an unexpected many-to-many relationship`. Ele aparece no meio de outros avisos e passa fácil. Se ele surgir, pare: quase sempre significa que falta uma variável na chave — o `ano`, no caso acima.
+:::
+
+## Resumo do capítulo
+
+- Integrar é reduzir fontes heterogêneas a uma linha por município-mês, com chaves explícitas: código IBGE de 7 dígitos e `ano_mes` (ou ano + semana epidemiológica).
+- Cada variável tem uma métrica de agregação própria: contagens somam, temperaturas fazem média, chuvas acumulam, estoques mantêm o valor do ano.
+- A soma dos casos não muda ao passar de semana para mês; se mudar, a agregação está errada.
+- A grade completa (todos os municípios × todos os meses) vem antes das junções, para que a ausência apareça como zero e não como linha faltante.
+- A junção muitos-para-muitos infla linhas silenciosamente; três verificações (`nrow`, chave única, soma) detectam o problema.
+- As variáveis anuais entram pela chave município-ano e são o assunto do próximo capítulo, junto com o denominador populacional.

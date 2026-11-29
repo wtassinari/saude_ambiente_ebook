@@ -1,0 +1,314 @@
+## Mapas temáticos: onde o problema se concentra
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+
+- Construir um mapa coroplético (mapa de áreas coloridas por valor) com `tmap`;
+- Escolher o método de classificação e explicar o efeito dessa escolha na leitura;
+- Evitar os erros que invalidam um mapa de saúde;
+- Definir quem é vizinho de quem e calcular o índice de Moran global;
+- Dizer se existe padrão espacial nos seus dados — e o que isso não prova.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 11
+[Clique aqui para acessar a apresentação](apresentacoes/11-mapas_slides.html){target="_blank"}
+:::
+
+## O mapa é uma pergunta, não uma ilustração
+
+Um mapa temático serve para responder duas perguntas que uma tabela não responde bem:
+
+1. **Existe padrão espacial?** Ou seja, o valor de uma área se parece com o das áreas vizinhas mais do que se esperaria por acaso. A isso se dá o nome de **autocorrelação espacial** — "auto" porque a variável é correlacionada com ela mesma, medida em outro lugar.
+2. **Onde estão as concentrações?** Quais municípios aparecem cercados de municípios parecidos, e quais são exceções isoladas.
+
+A base do capítulo é a incidência de dengue em 2023 nos 92 municípios do Rio de Janeiro, calculada a partir do painel integrado dos capítulos 8 e 9.
+
+```{r}
+#| echo: true
+
+library(dplyr)
+library(sf)
+library(ggplot2)
+library(lubridate)
+
+malha  <- readRDS(here::here("dados", "processados", "malha_rj.rds"))
+painel <- readRDS(here::here("dados", "processados", "painel_municipio_mes.rds"))
+
+# um ano, uma linha por município, com a taxa por 100 mil habitantes
+dados <- painel |>
+  filter(year(ano_mes) == 2023) |>
+  summarise(casos = sum(casos),
+            populacao = first(populacao),
+            .by = id_municipio) |>
+  mutate(inc_dengue = 1e5 * casos / populacao) |>
+  left_join(malha, by = "id_municipio") |>
+  st_as_sf()
+
+summary(dados$inc_dengue)
+```
+
+::: {.fonte-dados}
+**Fonte dos dados.** Casos de dengue: InfoDengue (2015–2023), agregados por município e mês no painel do capítulo 9. População: Censo 2022 (IBGE), usada como denominador. Malha municipal: pacote `geobr` [@pereira2026geobr]. A incidência de 2023 no estado varia de 11 a 6.525 casos por 100 mil habitantes — uma amplitude de quase 600 vezes, o que já antecipa o problema de escala dos mapas.
+:::
+
+## O mesmo dado, três mapas: a escolha das classes
+
+Um mapa coroplético pinta cada área conforme o valor, mas não pinta 92 tons diferentes: agrupa os valores em classes. A escolha das classes muda a mensagem, e não existe escolha neutra.
+
+| Método | Como divide | Quando usar |
+|:---|:---|:---|
+| Intervalos iguais | A amplitude é cortada em partes iguais | Distribuição aproximadamente uniforme |
+| Quantis | Cada classe fica com o mesmo número de áreas | Distribuição assimétrica, como incidência de dengue |
+| Quebras naturais (Jenks) | As classes se formam onde os valores se agrupam naturalmente | Quando se quer isolar os extremos |
+
+A @fig-classificacao mostra a mesma variável classificada pelos três métodos; para permitir comparação, a cor representa a ordem da classe (1 = menor, 5 = maior).
+
+```{r}
+#| echo: true
+#| fig-cap: "Incidência de dengue em 2023 segundo três métodos de classificação. Para permitir comparação, as cores representam a ordem da classe em cada método (1 = menor, 5 = maior). Os municípios destacados não são os mesmos nos três painéis: a escolha do método redefine quem aparece como prioritário."
+#| fig-alt: "Três mapas do estado do Rio de Janeiro com a mesma variável classificada por intervalos iguais, quantis e quebras naturais."
+#| label: fig-classificacao
+#| out-width: "100%"
+
+library(classInt)
+library(tidyr)
+
+# cada método produz 5 classes; guardamos o RANKING da classe (1 = menor, 5 = maior),
+# para que os três painéis compartilhem a mesma escala de cores
+classificar <- function(x, metodo, n = 5) {
+  br <- classIntervals(x, n = n, style = metodo)$brks
+  as.integer(cut(x, breaks = br, include.lowest = TRUE, labels = FALSE))
+}
+
+mapas <- dados |>
+  st_drop_geometry() |>
+  select(id_municipio, inc_dengue) |>
+  mutate(
+    `Intervalos iguais` = classificar(inc_dengue, "equal"),
+    `Quantis`           = classificar(inc_dengue, "quantile"),
+    `Quebras naturais`  = classificar(inc_dengue, "jenks")
+  ) |>
+  pivot_longer(-c(id_municipio, inc_dengue), names_to = "metodo", values_to = "classe") |>
+  mutate(metodo = factor(metodo, levels = c("Intervalos iguais", "Quantis", "Quebras naturais"))) |>
+  left_join(dados |> select(id_municipio), by = "id_municipio") |>
+  st_as_sf()
+
+ggplot(mapas) +
+  geom_sf(aes(fill = classe), colour = "white", linewidth = .15) +
+  facet_wrap(~metodo) +
+  scale_fill_viridis_c(option = "mako", direction = -1, breaks = 1:5,
+                       labels = c("1 (menor)", "2", "3", "4", "5 (maior)"),
+                       name = "Classe") +
+  labs(caption = "Fonte: InfoDengue e IBGE (Censo 2022). Classes relativas a cada método.") +
+  theme_void(base_size = 11) +
+  theme(legend.position = "bottom", legend.key.width = unit(1.4, "cm"),
+        plot.caption = element_text(size = 8, hjust = 0))
+```
+
+A @fig-classificacao é a demonstração mais direta do problema: os três painéis mostram o **mesmo dado** e destacam municípios diferentes. Com intervalos iguais, dois ou três municípios com incidência altíssima esticam a escala e o resto do estado cai todo na primeira classe. Com quantis, cada classe tem o mesmo número de municípios — o mapa fica mais legível, mas municípios com taxas muito diferentes passam a ter a mesma cor. Com quebras naturais, os extremos se isolam.
+
+Nenhum método é "o correto": a escolha segue a pergunta. Para priorizar vigilância, quantis ou quebras naturais destacam melhor os extremos. Para comunicar magnitude, use classes fixas (0–100, 100–300, acima de 300 casos por 100 mil): aí a mesma cor significa o mesmo valor em qualquer mapa, inclusive em mapas de anos diferentes.
+
+## O mapa publicável com `tmap`
+
+Um mapa publicado precisa de título, fonte, legenda com unidade, escala e indicação do norte. O `tmap` monta esses elementos em poucas linhas [@tennekes2018tmap]. A @fig-tmap traz o mapa de incidência com todos eles.
+
+```{r}
+#| echo: true
+#| fig-cap: "Mapa coroplético da incidência de dengue (2023) com os elementos cartográficos essenciais: título, legenda com unidade, escala gráfica, norte e fonte."
+#| fig-alt: "Mapa do Rio de Janeiro com municípios coloridos por incidência de dengue e elementos cartográficos."
+#| label: fig-tmap
+#| out-width: "90%"
+
+library(tmap)
+tmap_mode("plot")
+
+# quebras por quantis, com rótulos no padrão numérico brasileiro
+brks <- classIntervals(dados$inc_dengue, n = 5, style = "quantile")$brks
+brks <- unique(round(brks))
+rotulos <- sprintf("%s – %s",
+                   format(brks[-length(brks)], big.mark = ".", decimal.mark = ",", trim = TRUE),
+                   format(brks[-1],          big.mark = ".", decimal.mark = ",", trim = TRUE))
+
+mapa_tmap <- tm_shape(dados) +
+  tm_polygons(
+    fill = "inc_dengue",
+    fill.scale = tm_scale_intervals(breaks = brks, labels = rotulos,
+                                    values = "-mako"),
+    fill.legend = tm_legend(title = "Dengue\n(casos/100 mil)"),
+    col = "white", lwd = 0.3
+  ) +
+  tm_title("Incidência de dengue — Rio de Janeiro, 2023") +
+  tm_scalebar(position = c("left", "top")) +
+  tm_compass(position = c("right", "top")) +
+  tm_credits("Fonte: InfoDengue; malha IBGE.",
+             position = c("right", "bottom")) +
+  tm_layout(frame = FALSE, legend.outside = TRUE)
+mapa_tmap
+```
+
+::: {.callout-warning}
+## Quatro erros que invalidam um mapa de saúde
+1. **Mapear contagens em vez de taxas.** Municípios grandes sempre parecem piores; o mapa mediria população, não risco.
+2. **Não informar o denominador.** "Casos" sem população e sem ano não é indicador.
+3. **Escolher a classificação porque "ficou bonita".** A escolha precisa ser declarada e justificada no texto.
+4. **Usar latitude e longitude em mapa de área.** Graus não são uma medida de distância constante; use uma projeção métrica ou de área igual.
+:::
+
+::: {.box-dica2}
+**Cuidado com municípios pequenos.** Uma taxa calculada sobre pouca gente é instável nas duas direções. Com 3 casos em 8 mil habitantes, a taxa é 37,5 por 100 mil, mas o intervalo de confiança de 95% vai de 8 a 110: o número não distingue um município problemático de um azar estatístico. No outro extremo, Rio das Flores tem 8,9 mil habitantes e 1 caso notificado em 2023 — taxa de 11 por 100 mil, que parece tranquilizadora, mas três casos a mais a triplicariam. Em nenhum dos dois casos a cor do mapa deixa ver essa incerteza: a área é pintada com a mesma segurança de um município de 500 mil habitantes.
+
+Duas saídas usuais: **suavização bayesiana empírica**, que puxa as taxas extremas na direção da média do estado na proporção do tamanho da população, e **agregação em regiões de saúde**. As duas reduzem a variância ao custo de perder detalhe local — o mesmo problema de escala discutido no capítulo 1.
+:::
+
+## Vizinhança: quem conta como vizinho
+
+Toda estatística espacial depende de uma decisão anterior: o que é "vizinho". Essa decisão é registrada em uma **matriz de pesos espaciais** (matriz W, uma tabela em que cada área tem um peso para cada outra área, geralmente 1 para vizinha e 0 para não vizinha). As definições mais comuns:
+
+| Critério | Definição | Limitação |
+|:---|:---|:---|
+| Contiguidade *queen* | Vizinhos que compartilham borda **ou** vértice (como a rainha no xadrez) | Municípios-ilha ficam sem vizinhos |
+| Contiguidade *rook* | Vizinhos que compartilham apenas borda (como a torre no xadrez) | Mais restritiva que a queen |
+| k vizinhos mais próximos | As k áreas com centroide mais perto | Ignora a forma das áreas |
+
+A @tbl-vizinhanca compara a estrutura de vizinhança da malha fluminense nos dois critérios usados neste capítulo.
+
+```{r}
+#| echo: true
+#| label: tbl-vizinhanca
+#| tbl-cap: "Estrutura de vizinhança da malha municipal do Rio de Janeiro."
+
+library(spdep)
+
+# formata números no padrão brasileiro (vírgula decimal)
+fmt <- function(x, dig) format(round(x, dig), nsmall = dig, decimal.mark = ",", trim = TRUE)
+
+nb_q <- poly2nb(dados, queen = TRUE)
+nb_k <- knn2nb(knearneigh(st_centroid(dados), k = 4))
+
+tibble::tibble(
+  Critério = c("Contiguidade queen", "4 vizinhos mais próximos"),
+  `Vizinhos médios` = fmt(c(mean(card(nb_q)), mean(card(nb_k))), 2),
+  `Áreas sem vizinho` = c(sum(card(nb_q) == 0), sum(card(nb_k) == 0)),
+  `Maior nº de vizinhos` = c(max(card(nb_q)), max(card(nb_k)))
+) |>
+  knitr::kable()
+```
+
+Na malha do Rio nenhum município fica sem vizinho pela regra queen. Em malhas com ilhas isso acontece, e a área sem vizinho recebe peso zero e sai do cálculo — decisão que precisa ser declarada, porque costuma excluir justamente áreas costeiras, com perfil epidemiológico distinto.
+
+## Moran global: existe padrão espacial?
+
+O índice de Moran (I) mede a correlação entre o valor de cada área e a média dos valores das áreas vizinhas [@moran1950]. A leitura é parecida com a de um coeficiente de correlação: perto de +1, áreas parecidas se agrupam (altos com altos, baixos com baixos); perto de −1, os valores alternam como um tabuleiro de xadrez; perto de 0, não há padrão espacial.
+
+A @tbl-moran compara o índice sob as duas definições de vizinhança.
+
+```{r}
+#| echo: true
+#| label: tbl-moran
+#| tbl-cap: "Índice de Moran global para a incidência de dengue (2023), sob duas definições de vizinhança."
+
+lw_q <- nb2listw(nb_q, style = "W", zero.policy = TRUE)
+lw_k <- nb2listw(nb_k, style = "W", zero.policy = TRUE)
+
+moran_q <- moran.test(dados$inc_dengue, lw_q, zero.policy = TRUE)
+moran_k <- moran.test(dados$inc_dengue, lw_k, zero.policy = TRUE)
+
+fmt_p <- function(x) ifelse(x < 0.001, "< 0,001", fmt(x, 3))
+
+tibble::tibble(
+  Vizinhança = c("Queen", "4 vizinhos mais próximos"),
+  `Moran I` = fmt(c(moran_q$estimate[1], moran_k$estimate[1]), 3),
+  `E[I]` = fmt(c(moran_q$estimate[2], moran_k$estimate[2]), 3),
+  `p-valor` = fmt_p(c(moran_q$p.value, moran_k$p.value))
+) |>
+  knitr::kable()
+```
+
+O índice é 0,43 com vizinhança queen e 0,36 com quatro vizinhos mais próximos, e os dois p-valores ficam abaixo de 0,001. Os valores são parecidos e igualmente significativos: a incidência de dengue em 2023 tem padrão espacial, e esse resultado não depende da definição de vizinhança. É o tipo de conclusão que sobrevive e pode ser reportada — quando um teste é significativo em uma definição e não em outra, o resultado depende da matriz de pesos e o relatório precisa dizer isso.
+
+A @fig-moran-scatter transforma o índice em figura: no eixo horizontal, o desvio de cada município em relação à média do estado; no vertical, a média dos desvios dos vizinhos.
+
+```{r}
+#| echo: true
+#| fig-cap: "Diagrama de dispersão de Moran: no eixo horizontal, o desvio de cada município em relação à média; no vertical, a média dos desvios dos vizinhos. A inclinação da reta é o índice de Moran."
+#| fig-alt: "Gráfico de dispersão com valores padronizados no eixo x e média dos vizinhos no eixo y, com reta de inclinação positiva."
+#| label: fig-moran-scatter
+#| out-width: "80%"
+
+dados$inc_z <- as.numeric(scale(dados$inc_dengue))
+lag_z <- lag.listw(lw_q, dados$inc_z, zero.policy = TRUE)
+
+ggplot(data.frame(inc_z = dados$inc_z, lag_z = lag_z), aes(inc_z, lag_z)) +
+  geom_point(colour = "#1f4e5f", alpha = .7) +
+  geom_hline(yintercept = 0, linetype = "dotted") +
+  geom_vline(xintercept = 0, linetype = "dotted") +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "#d35400", se = FALSE) +
+  labs(x = "Incidência padronizada (z)", y = "Média dos vizinhos (z)",
+       subtitle = sprintf("Moran I = %.2f (p %s)", moran_q$estimate[1],
+                          format.pval(moran_q$p.value, digits = 2))) +
+  theme_minimal(base_size = 12)
+```
+
+As linhas pontilhadas dividem o gráfico em quatro quadrantes, que têm nome na literatura: **HH** (alto cercado de alto), **LL** (baixo cercado de baixo), **HL** (alto cercado de baixo) e **LH** (baixo cercado de alto). Os dois primeiros são agrupamentos; os dois últimos são exceções isoladas. A maioria dos pontos cai nos quadrantes HH e LL — é exatamente isso que o índice positivo está medindo.
+
+::: {.box-dica3}
+**Quando você quiser ir além: agrupamentos locais (LISA).** O índice de Moran global diz **se** existe padrão, mas não **onde**. O indicador local de associação espacial (LISA) calcula, para cada município, o quanto ele contribui para o padrão geral, e um teste de permutação (o valor do município é comparado com milhares de arranjos aleatórios dos vizinhos) informa se aquela área específica é um agrupamento estatisticamente significativo [@anselin1995]. O código abaixo reproduz o mapa da @fig-lisa; leia-o como extensão do que foi feito até aqui, não como pré-requisito.
+
+```{r}
+#| echo: true
+#| fig-cap: "Agrupamentos locais (LISA) de incidência de dengue em 2023. Vermelho: alto-alto (município e vizinhos com incidência alta); azul: baixo-baixo; laranja e azul-claro: exceções isoladas (alto-baixo e baixo-alto). Áreas em cinza não são significativas."
+#| fig-alt: "Mapa do Rio de Janeiro com municípios coloridos em quatro categorias de agrupamento espacial e áreas não significativas em cinza."
+#| label: fig-lisa
+#| out-width: "90%"
+
+lisa <- localmoran(dados$inc_dengue, lw_q, zero.policy = TRUE)
+
+dados <- dados |>
+  mutate(
+    p_lisa    = lisa[, "Pr(z != E(Ii))"],
+    quadrante = case_when(
+      inc_z > 0 & lag_z > 0 ~ "Alto-alto",
+      inc_z < 0 & lag_z < 0 ~ "Baixo-baixo",
+      inc_z > 0 & lag_z < 0 ~ "Alto-baixo",
+      TRUE                  ~ "Baixo-alto"
+    ),
+    cluster = if_else(p_lisa < 0.05, quadrante, "Não significativo")
+  )
+
+ggplot(dados) +
+  geom_sf(aes(fill = cluster), colour = "white", linewidth = .2) +
+  scale_fill_manual(
+    values = c("Alto-alto" = "#d35400", "Baixo-baixo" = "#1f4e5f",
+               "Alto-baixo" = "#f0b27a", "Baixo-alto" = "#a9cce3",
+               "Não significativo" = "grey88"),
+    name = NULL
+  ) +
+  labs(caption = "LISA com vizinhança queen (p < 0,05).") +
+  theme_void(base_size = 11) +
+  theme(legend.position = "bottom")
+```
+
+O único agrupamento alto-alto do estado em 2023 está no Noroeste Fluminense (Varre-Sai, Natividade, Porciúncula, Itaperuna e Bom Jesus do Itabapoana), com um município isolado no Sul (Itatiaia). O mapa mostra **onde** a incidência se agrupa, não **por que**: circulação viral regional, saneamento, critério de notificação e o acaso de municípios pequenos produzem o mesmo desenho.
+:::
+
+::: {.box-dica2}
+**Exercícios**
+
+**11.1** — Refaça o mapa com `style = "equal"` no `tmap` e compare com o de quantis. Descreva em um parágrafo como muda a impressão sobre "onde está o problema".
+
+**11.2** — Calcule o Moran global para a densidade de focos de queimada (a coluna `focos_por_1000km2` do painel). O padrão espacial do fogo é mais forte ou mais fraco que o da dengue? Proponha uma explicação.
+
+**11.3** — Refaça o LISA com `k = 6` vizinhos mais próximos. Quantos municípios mudam de categoria? O que isso diz sobre a robustez dos agrupamentos?
+:::
+
+## Resumo do capítulo
+
+- Um mapa temático responde a duas perguntas: existe padrão espacial e onde ele está.
+- A classificação (igual, quantil, Jenks) muda a mensagem; ela precisa ser declarada e justificada.
+- Mapear contagens sem denominador e ignorar a instabilidade de municípios pequenos invalidam a leitura.
+- A matriz de vizinhança (queen, rook, k vizinhos) é uma decisão metodológica, não um detalhe técnico.
+- O Moran global testa a existência de padrão espacial; valores perto de +1 indicam agrupamento.
+- Agrupamento significativo não é causa: o mapa mostra onde, não por quê.

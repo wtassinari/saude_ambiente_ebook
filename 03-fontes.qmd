@@ -1,0 +1,306 @@
+## Fontes e pacotes: o mapa antes do código
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+
+- Dizer quem produz cada base usada no curso — DATASUS, INPE e IBGE — e o que cada uma registra;
+- Saber o que cada um dos quatro pacotes entrega e, principalmente, **o que ele não entrega**;
+- Instalar e verificar os pacotes antes de começar a analisar;
+- Organizar as pastas de um projeto de análise.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 3
+[Clique aqui para acessar a apresentação](apresentacoes/03-fontes_slides.html){target="_blank"}
+:::
+
+## Um mapa antes do código
+
+A frase mais útil deste curso é: **o dado não nasce no pacote**. O pacote é uma camada de conveniência sobre um servidor público, mantido por uma instituição, com regras próprias de publicação. Quem não conhece a fonte não consegue interpretar o dado — e, pior, não percebe quando o dado está incompleto.
+
+A Figura @fig-ecossistema mostra o caminho completo: quem publica, qual pacote acessa e em que formato a informação chega.
+
+```{r}
+#| echo: false
+#| fig-cap: "As quatro fontes do curso, o pacote que acessa cada uma e o formato em que o dado chega."
+#| fig-alt: "Diagrama em três colunas: fontes (DATASUS, INPE, INPE e MapBiomas, IBGE), pacotes correspondentes e o formato de entrega de cada um."
+#| label: fig-ecossistema
+#| out-width: "100%"
+
+library(ggplot2)
+
+colunas <- c(1, 3, 5)
+larg <- 1.35
+alt <- .85
+
+caixas <- data.frame(
+  x = rep(colunas, each = 4),
+  y = rep(4:1, times = 3),
+  rotulo = c(
+    "DATASUS\nSIM, SINAN,\nSINASC, SIH", "INPE\nBDQueimadas",
+    "INPE, MapBiomas\nSEEG, IBGE", "IBGE\nSIDRA, Censo",
+    "microdatasus", "queimadasR", "datazoom.amazonia", "sidrar\n+ censobr",
+    "registro por evento\n(óbito, caso)", "ponto por foco,\npor dia",
+    "município × ano\n(desmate, PIB)", "município × ano\n(população, renda)"
+  ),
+  tipo = rep(c("Fonte", "Pacote", "Entrega"), each = 4)
+)
+caixas$xmin <- caixas$x - larg / 2
+caixas$xmax <- caixas$x + larg / 2
+caixas$ymin <- caixas$y - alt / 2
+caixas$ymax <- caixas$y + alt / 2
+
+setas <- data.frame(
+  x    = rep(c(colunas[1] + larg / 2, colunas[2] + larg / 2), times = 4),
+  xend = rep(c(colunas[2] - larg / 2, colunas[3] - larg / 2), times = 4),
+  y    = rep(4:1, each = 2)
+)
+
+cores <- c("Fonte" = "#1f4e5f", "Pacote" = "#17a589", "Entrega" = "#d35400")
+
+ggplot() +
+  geom_rect(data = caixas,
+            aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = tipo),
+            colour = NA) +
+  geom_text(data = caixas, aes(x, y, label = rotulo), colour = "white",
+            fontface = "bold", size = 3, lineheight = .95) +
+  geom_segment(data = setas, aes(x, y, xend = xend, yend = y),
+               arrow = arrow(length = unit(2, "mm")), colour = "grey55", linewidth = .5) +
+  scale_fill_manual(values = cores, guide = "none") +
+  annotate("text", x = colunas, y = 4.85,
+           label = c("FONTE", "PACOTE R", "O QUE ENTREGA"),
+           fontface = "bold", size = 3.3, colour = "grey35") +
+  coord_cartesian(xlim = c(.15, 5.85), ylim = c(.45, 5.1), clip = "off") +
+  theme_void()
+```
+
+## As fontes, uma a uma
+
+### DATASUS: os eventos de saúde
+
+O Departamento de Informática do SUS publica microdados abertos desde a década de 1990. O que interessa aqui é o formato: **um registro por evento**. Um óbito, uma notificação, um nascimento, uma internação — cada linha é um caso, com data, município de residência e diagnóstico. Para virar número de município-mês, esse registro precisa ser contado, e contar é o assunto do capítulo 4.
+
+Quatro sistemas aparecem no curso: **SIM** (óbitos), **SINAN** (notificações, entre elas a dengue), **SINASC** (nascidos vivos) e **SIH** (internações pagas pelo SUS).
+
+::: {.fonte-dados}
+**Formato dos arquivos**
+
+Os microdados vêm em `.dbc`, um DBF comprimido que o R não lê nativamente. O `microdatasus` descomprime e lê internamente — é uma das razões para usar o pacote em vez de `read.csv()`.
+:::
+
+### INPE: fogo e desmatamento
+
+O INPE publica dois tipos de dado ambiental, com lógicas diferentes:
+
+| Produto | O que registra | Frequência | Pacote do curso |
+|:---|:---|:---|:---|
+| **BDQueimadas** | Pixels de fogo detectados por satélite | Passagem do satélite (várias por dia) | `queimadasR` (cap. 5) |
+| **PRODES** | Desmatamento por corte raso, consolidado | Anual, de agosto a julho | `datazoom.amazonia` (cap. 6) |
+| **DETER** | Alertas de desmatamento e degradação | Diária | `datazoom.amazonia` (cap. 6) |
+
+O BDQueimadas é o dado mais usado em saúde porque é o único com cobertura nacional e alta frequência. Ele traz, para cada detecção: coordenada, data, satélite, município, bioma e FRP (*Fire Radiative Power*, uma medida da intensidade do fogo).
+
+::: {.callout-warning}
+## Um foco não é um incêndio
+Um foco é um **pixel** que um algoritmo classificou como fogo, não um incêndio. Um mesmo incêndio grande pode gerar dezenas de focos; satélites diferentes no mesmo dia geram registros independentes. Contagens de focos medem **detecções**, e comparações entre anos dependem da constelação de satélites disponível em cada período. O capítulo 5 trata da deduplicação.
+:::
+
+### IBGE: população, renda e território
+
+Sem o IBGE não existe denominador, e sem denominador não existe taxa. Três produtos aparecem todo o tempo:
+
+- **Estimativas de população residente**, por município e ano — o denominador padrão de qualquer taxa municipal;
+- **Censo Demográfico** (2010 e 2022) — estrutura por idade, renda, saneamento, até o setor censitário;
+- **PIB municipal** — contexto econômico, por município e ano.
+
+O acesso é pelo `sidrar`, que consulta as tabelas agregadas do IBGE e devolve o dado já no nível municipal, em segundos (capítulo 7). O `censobr` entra quando a pergunta é intraurbana e exige o setor censitário.
+
+A escolha do denominador não é neutra. Usar a população do Censo de 2010 para dividir internações de 2023 infla a taxa nos municípios que cresceram. O padrão do curso é a estimativa do ano do evento.
+
+### Clima: por que não há um módulo próprio
+
+Temperatura e chuva entram no painel como **colunas já prontas**, vindas de reanálise meteorológica do NASA POWER e agregadas por município e mês. Não há download de clima no curso, e isso é uma decisão de desenho: a rede de estações meteorológicas é desigual no território, e obrigar o aluno a escolher a estação mais próxima, interpolar e justificar a distância consumiria um capítulo inteiro para produzir uma variável que a reanálise entrega pronta e com cobertura completa.
+
+::: {.fonte-dados}
+**O que é reanálise, e o que isso custa**
+
+Reanálise é um modelo meteorológico alimentado por observações: ele estima temperatura e chuva em uma grade regular (no caso do NASA POWER, células de cerca de 50 km), para todos os pontos e todos os dias, inclusive onde não há estação. As duas consequências práticas: (i) o valor é do **centro da célula**, não da sua estação de bairro; (ii) em relevo complexo, o modelo erra mais. Para análise municipal, o erro é aceitável e estável — mas o método precisa dizer que a variável é modelada, não medida.
+:::
+
+### Fontes complementares
+
+- **InfoDengue** (Fiocruz/FGV) — casos de dengue estimados e corrigidos para atraso de notificação, por município e semana epidemiológica [@codigo2020infodengue];
+- **SEEG** — emissões de gases de efeito estufa por município e setor, acessíveis pelo `datazoom.amazonia`;
+- **MapBiomas** — uso e cobertura da terra, anual, também pelo `datazoom.amazonia`;
+- **`geobr`** — malhas municipais, estaduais e do país, usadas nos mapas do capítulo 11 [@pereira2026geobr].
+
+## Três grupos de variáveis, uma chave de integração
+
+Antes de escolher pacote, é preciso organizar o que se quer medir. O curso trabalha com **três grupos de variáveis**, e cada um tem um papel diferente na análise:
+
+| Grupo | Papel na análise | O que entra | De onde vem | Onde se baixa |
+|:---|:---|:---|:---|:---|
+| **Saúde** | Desfecho | Óbitos (SIM), notificações (SINAN), nascimentos (SINASC), internações (SIH) | DATASUS | `microdatasus` (cap. 4) |
+| **Ambientais — climáticas** | Exposição e confundidor | Temperatura e chuva | Reanálise NASA POWER | já no painel (cap. 9) |
+| **Ambientais — fogo e uso do solo** | Exposição e contexto | Focos e FRP; desmatamento, pastagem, emissões | INPE, MapBiomas, SEEG | `queimadasR` (cap. 5), `datazoom.amazonia` (cap. 6) |
+| **Socioeconômicas** | Contexto e confundidor | População, renda, PIB | IBGE (SIDRA, Censo) | `sidrar`, `censobr` (cap. 7) |
+
+A divisão não é burocrática: ela corresponde a **três perguntas diferentes**. O grupo saúde mede o que aconteceu; o grupo ambiental mede a exposição que se suspeita ser causa; o grupo socioeconômico mede o que pode produzir a mesma associação por outro caminho — municípios mais pobres têm menos saneamento, mais queima de lixo e menos acesso ao diagnóstico. Sem o terceiro grupo, qualquer associação entre os dois primeiros é frágil.
+
+![Os três grupos de variáveis — saúde, ambientais (climáticas e uso do solo) e socioeconômicas — convergindo para um painel município × mês.](figuras/integracao_tres_grupos.png){#fig-tres-grupos fig-alt="Ilustração com três colunas de cartões — saúde, ambientais (climáticas e uso do solo) e socioeconômicas — convergindo por setas para um painel integrado município-mês."}
+
+A Figura @fig-tres-grupos mostra a arquitetura conceitual do curso. A integração **não** é empilhar arquivos: é construir uma tabela em que cada linha é um município em um mês e cada coluna é uma variável dos três grupos, com a mesma chave.
+
+### O fluxograma da integração
+
+```{mermaid}
+%%| label: fig-fluxo-integracao
+%%| fig-cap: "Do dado bruto ao painel: as quatro fontes, a agregação município-mês e os produtos de análise."
+%%| fig-alt: "Fluxograma com as fontes de cada grupo de variáveis à esquerda, a agregação município-mês no centro e os produtos analíticos à direita."
+%%| echo: false
+flowchart LR
+  classDef saude fill:#e8f1f4,stroke:#1f4e5f,color:#12333d
+  classDef amb fill:#e9f7f2,stroke:#17a589,color:#0e5c4a
+  classDef soc fill:#fdf0e6,stroke:#d35400,color:#7a3000
+  classDef prod fill:#1f4e5f,stroke:#1f4e5f,color:#ffffff
+
+  subgraph G1["Saúde"]
+    S1["SIM: óbitos<br/>(microdatasus)"]:::saude
+    S2["SINAN: dengue<br/>(microdatasus)"]:::saude
+    S3["SINASC e SIH<br/>(microdatasus)"]:::saude
+  end
+
+  subgraph G2["Ambientais"]
+    C1["Fogo: focos e FRP<br/>(queimadasR)"]:::amb
+    U1["Desmatamento e uso do solo<br/>(datazoom.amazonia)"]:::amb
+    C2["Clima: t2m e chuva<br/>(NASA POWER, já no painel)"]:::amb
+  end
+
+  subgraph G3["Socioeconômicas"]
+    E1["População<br/>(sidrar)"]:::soc
+    E2["Renda e PIB<br/>(sidrar, datazoom.amazonia)"]:::soc
+  end
+
+  S1 & S2 & S3 --> AG
+  C1 & U1 & C2 --> AG
+  E1 & E2 --> AG
+  AG["Agregação<br/>município × mês<br/>(cap. 8)"]:::prod --> DEN["Denominador<br/>e padronização"]:::prod
+  DEN --> PAINEL["Painel integrado<br/>1 linha = município-mês<br/>(cap. 9)"]:::prod
+  PAINEL --> A1["Séries temporais<br/>cap. 10"]:::prod
+  PAINEL --> A2["Mapas temáticos<br/>cap. 11"]:::prod
+  PAINEL --> A3["Estudo de caso<br/>cap. 12"]:::prod
+
+  style G1 fill:#f4f8fa,stroke:#1f4e5f,color:#1f4e5f
+  style G2 fill:#f2faf7,stroke:#17a589,color:#0e5c4a
+  style G3 fill:#fdf6f0,stroke:#d35400,color:#7a3000
+```
+
+As etapas do fluxo, em palavras:
+
+1. **Coletar** cada fonte no formato original — capítulos 4 a 7;
+2. **Padronizar as chaves**: código IBGE de 7 dígitos no espaço, `ano_mes` no tempo;
+3. **Agregar** cada fonte à unidade comum, com a métrica adequada (contagem, soma, média, máximo) — capítulo 8;
+4. **Unir** por `left_join()` a partir da malha municipal, que é a espinha dorsal do painel;
+5. **Derivar indicadores**: taxas por 100 mil habitantes, densidade de focos por área, defasagens e janelas móveis.
+
+::: {.callout-warning}
+## A ordem importa mais do que parece
+Agregar **antes** de unir evita o erro mais comum do processo: juntar microdados individuais a uma tabela municipal e produzir um produto cartesiano silencioso, em que cada óbito é multiplicado por cada mês do município. A regra do curso é reduzir cada fonte à chave comum primeiro, unir depois.
+:::
+
+## O que cada pacote entrega e o que não entrega
+
+Esta é a tabela que vale consultar antes de planejar qualquer análise. A segunda coluna é a mais importante.
+
+| Pacote | Entrega | **Não** entrega |
+|:---|:---|:---|
+| **`microdatasus`** | Microdados do DATASUS (SIM, SINAN, SINASC, SIH, CNES) e funções `process_*()` que recodificam os campos | Indicador pronto por município: agregar é trabalho seu. Não corrige subnotificação nem o atraso de notificação |
+| **`queimadasR`** | Focos do BDQueimadas com data, coordenada, satélite, FRP e código do município, já deduplicados | Área queimada, fumaça ou material particulado. Contagem de focos não é censo de incêndios |
+| **`datazoom.amazonia`** | Desmatamento (PRODES, DETER), uso do solo (MapBiomas), emissões (SEEG), PIB municipal, produção agrícola | Dado mensal: quase tudo é anual. O ano do PRODES vai de agosto a julho; o DETER é alerta, não área desmatada |
+| **`sidrar`** | Tabelas agregadas do IBGE (população, renda, PIB, saneamento), por município, sem download | Microdado por pessoa e série mensal. Cada tabela tem seu código: é preciso saber qual pedir |
+| **`censobr`** | Microdados do Censo em Parquet, inclusive por setor censitário (2010) | Em 2022, a versão pública não traz código de município; para município, use o `sidrar` |
+
+::: {.box-dica}
+## A pergunta que decide o pacote
+Antes de instalar qualquer coisa, responda: **qual é a unidade da minha análise?** Se é município × mês, o caminho é `microdatasus` para saúde, `queimadasR` para fogo, `datazoom.amazonia` para uso do solo e `sidrar` para denominador. Se a unidade é o setor censitário ou o dia, o pacote muda.
+:::
+
+## Instalando e verificando
+
+```{r}
+#| echo: true
+#| eval: false
+# Pacotes do curso, direto do CRAN
+install.packages(c(
+  "microdatasus", "datazoom.amazonia", "sidrar", "censobr",
+  "tidyverse", "janitor", "sf", "geobr", "tmap", "spdep", "feasts", "Kendall"
+))
+
+# O queimadasR vem do GitHub
+# install.packages("remotes")
+remotes::install_github("wtassinari/queimadasR")
+```
+
+Depois de instalar, verifique o que está disponível. Um erro de versão do `sf` ou do GDAL consome horas; descobri-lo antes de começar, não.
+
+```{r}
+#| echo: true
+#| eval: false
+pacotes <- c("microdatasus", "queimadasR", "datazoom.amazonia",
+             "sidrar", "censobr", "sf", "geobr", "tmap", "spdep")
+
+# Uma linha por pacote: versão instalada ou aviso de ausência
+sapply(pacotes, function(p) {
+  if (requireNamespace(p, quietly = TRUE)) {
+    as.character(utils::packageVersion(p))
+  } else {
+    "NÃO INSTALADO"
+  }
+})
+```
+
+::: {.box-dica2}
+## Quando a instalação falha
+Os três tropeços mais comuns: (i) o R está desatualizado e o pacote exige versão mais nova — atualize o R antes de tentar de novo; (ii) falta o `remotes` para instalar do GitHub — rode `install.packages("remotes")`; (iii) o `sf` não compila porque falta a biblioteca GDAL no sistema — no Windows e no macOS isso vem pronto no binário, no Linux é preciso instalar `libgdal-dev`. Se a mensagem de erro citar `gdal`, é esse o caso.
+:::
+
+## Estrutura do projeto
+
+O curso assume uma pasta de projeto com esta organização:
+
+```
+saude_ambiente_ebook/
+├── _quarto.yml               # configuração do livro
+├── index.qmd                 # página inicial
+├── 01-por-que.qmd ... 14-referencias.qmd
+├── apresentacoes/            # slides
+├── dados/
+│   ├── brutos/               # como veio do servidor, sem edição
+│   └── processados/          # agregado e integrado
+├── R/                        # scripts que geram dados/processados
+├── figuras/                  # imagens, capa, ícone
+├── references.bib            # bibliografia
+└── abnt.csl                  # estilo de citação
+```
+
+Quatro convenções evitam dor de cabeça:
+
+- **prefixos numéricos** nos scripts (`00-`, `01-`) para definir a ordem de execução;
+- **nomes sem acento e sem espaço** em arquivos e colunas: `obitos_sim_rj.csv`, nunca `óbitos SIM RJ.csv`;
+- **um arquivo por etapa**, nunca um script monolítico de 800 linhas;
+- **data de extração registrada** quando o dado é volátil — no nome do arquivo (`focos_rj_2026-11-28.rds`) ou em uma coluna `data_extracao` no dado processado.
+
+::: {.box-dica2}
+## Exercício 3.1
+Para o município onde você trabalha, monte uma tabela de quatro linhas — saúde, fogo, uso do solo e população — com três colunas: quem produz, qual pacote do curso acessa e em que granularidade o dado sai. Se alguma linha ficar sem pacote, escreva como você resolveria (outro pacote, pedido por e-mail ao setor, dado da secretaria). Guarde a tabela: ela é o esqueleto do seu projeto final do capítulo 13.
+:::
+
+## Resumo do capítulo
+
+- Todo pacote é uma camada sobre uma fonte pública; conhecer a fonte é pré-requisito para interpretar o dado.
+- O DATASUS entrega um registro por evento; o INPE entrega fogo (ponto, diário) e desmatamento (anual); o IBGE entrega denominador e contexto.
+- Quatro pacotes cobrem o curso: `microdatasus` (saúde), `queimadasR` (fogo), `datazoom.amazonia` (uso do solo, PIB, emissões) e `sidrar` (população e renda), com o `censobr` como complemento.
+- Temperatura e chuva não têm módulo de download: entram no painel como colunas de reanálise do NASA POWER.
+- Saber o que o pacote **não** entrega evita prometer ao gestor uma análise que o dado não sustenta.
+- Instale, verifique as versões e organize as pastas antes de escrever a primeira linha de análise.

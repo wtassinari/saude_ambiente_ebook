@@ -1,0 +1,285 @@
+## O painel: denominador, validação e documentação
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+- Transformar contagens em taxas com um denominador populacional explícito;
+- Rodar as verificações que dizem se o painel está pronto para análise;
+- Distinguir lacuna de coleta de lacuna de publicação;
+- Registrar as decisões do painel em um dicionário de variáveis.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 9
+[Clique aqui para acessar a apresentação](apresentacoes/09-painel_slides.html){target="_blank"}
+:::
+
+O capítulo anterior terminou com a base município-mês montada. Falta o que transforma contagem em taxa e o que transforma um arquivo em dado utilizável: o denominador, as verificações e o dicionário.
+
+Este capítulo trabalha com o painel já gravado pelos scripts do projeto, para que você possa abri-lo em qualquer sessão, sem refazer os downloads.
+
+```{r}
+#| echo: true
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(here)
+
+painel <- readRDS(here("dados", "processados", "painel_municipio_mes.rds"))
+
+dim(painel)
+```
+
+## Denominador: população mensal a partir de estimativa anual
+
+Casos de dengue não são comparáveis entre municípios: 100 casos em Niterói e 100 em Silva Jardim não são o mesmo problema. A taxa resolve isso dividindo pelo número de pessoas expostas — o **denominador**.
+
+A população do IBGE é anual (referência em 1º de julho). Para um painel mensal, há três opções:
+
+| Opção | Como | Quando usar |
+|:---|:---|:---|
+| População do ano do evento | Repetir o valor anual nos 12 meses | Padrão, simples e defensável |
+| Interpolação linear entre anos | Distribuir a diferença entre julhos | Populações com crescimento rápido |
+| População média do período | Um único denominador | Só para comparações grosseiras |
+
+O painel do curso usa a primeira. As taxas saem de uma conta simples:
+
+```{r}
+#| echo: true
+#| label: tbl-taxas
+#| tbl-cap: "Indicadores derivados no painel, com denominador populacional."
+
+painel <- painel |>
+  mutate(
+    casos           = coalesce(casos, 0),
+    n_focos         = coalesce(n_focos, 0),
+    dias_com_foco   = coalesce(dias_com_foco, 0),
+    inc_dengue_100k = 1e5 * casos / populacao,
+    focos_100k      = 1e5 * n_focos / populacao,
+    pib_per_capita  = 1000 * pib_mil_reais / populacao
+  )
+
+painel |>
+  summarise(
+    `Municípios` = n_distinct(id_municipio),
+    `Meses` = n_distinct(ano_mes),
+    `Linhas` = n(),
+    `Casos de dengue` = sum(casos),
+    `Focos` = sum(n_focos),
+    `Incidência média (100 mil)` = round(mean(inc_dengue_100k), 1)
+  ) |>
+  knitr::kable(format.args = list(big.mark = "."))
+```
+
+O multiplicador `1e5` existe porque incidência por 100 mil habitantes é a unidade usada em saúde pública. A conta é a mesma para qualquer desfecho: `1e5 * casos / populacao`.
+
+Vale conferir se a regra do denominador foi mesmo aplicada. A população é anual, então dentro de um município e um ano ela não pode variar:
+
+```{r}
+#| echo: true
+# Quantas vezes a população muda dentro do mesmo município-ano?
+painel |>
+  summarise(n = n_distinct(populacao), .by = c(id_municipio, ano)) |>
+  filter(n > 1) |>
+  nrow()
+```
+
+Zero linhas: o valor anual foi repetido nos 12 meses, como planejado. Se o resultado fosse diferente de zero, haveria duas populações para o mesmo ano — sinal de junção duplicada.
+
+::: {.box-dica2}
+**O denominador errado não dá erro**
+
+Usar a população de 2022 para todos os anos, ou a do Censo 2010 para 2015–2023, produz taxas que parecem plausíveis e estão erradas em uma direção conhecida: municípios que cresceram rápido ficam com incidência subestimada no fim da série. O erro não gera aviso no R; gera um resultado publicável e falso. Escreva no método qual população foi usada, de que ano e de que fonte.
+:::
+
+## Validação: o painel está pronto para análise?
+
+Um painel só entra em análise depois de passar por seis verificações. Todas são baratas: uma linha de código cada.
+
+```{r}
+#| echo: true
+#| label: tbl-validacao
+#| tbl-cap: "Verificações de integridade do painel município-mês."
+
+# Os números de cada verificação, guardados com nome
+esperado  <- n_distinct(painel$id_municipio) * n_distinct(painel$ano_mes)
+n_dup     <- sum(duplicated(painel[c("id_municipio", "ano_mes")]))
+sem_clima <- sum(is.na(painel$t2m))
+sem_pop   <- sum(is.na(painel$populacao))
+sem_pib   <- sum(is.na(painel$pib_mil_reais))
+negativos <- sum(painel$casos < 0, na.rm = TRUE)
+
+tibble(
+  Verificação = c("Linhas = municípios × meses",
+                  "Chave (município, mês) única",
+                  "Meses sem clima",
+                  "Meses sem população",
+                  "Casos negativos",
+                  "Meses sem PIB"),
+  Resultado = c(paste0(format(nrow(painel), big.mark = "."), " = ",
+                       n_distinct(painel$id_municipio), " × ",
+                       n_distinct(painel$ano_mes)),
+                paste0(n_dup, " duplicatas"),
+                paste0(sem_clima, " linhas"),
+                paste0(sem_pop, " linhas"),
+                paste0(negativos, " linhas"),
+                paste0(format(sem_pib, big.mark = "."), " linhas")),
+  # Lacuna de fonte é ATENÇÃO; erro de estrutura é FALHA
+  Situação = c(ifelse(nrow(painel) == esperado, "OK", "FALHA"),
+               ifelse(n_dup == 0, "OK", "FALHA"),
+               ifelse(sem_clima == 0, "OK", "ATENÇÃO"),
+               ifelse(sem_pop == 0, "OK", "ATENÇÃO"),
+               ifelse(negativos == 0, "OK", "FALHA"),
+               ifelse(sem_pib == 0, "OK", "ATENÇÃO"))
+) |>
+  knitr::kable()
+```
+
+As cinco primeiras linhas dão OK: clima, população e casos estão completos nos 9.936 município-meses, a chave é única e não há contagem negativa. A última linha é a que informa de verdade — o PIB falta em 2.208 linhas, exatamente os dois últimos anos da série.
+
+Isso não é falha de ninguém: o PIB municipal é divulgado com cerca de dois anos de defasagem, e as pesquisas agrícolas (PAM/PPM) fecham o ano seguinte ao da safra — por isso o arquivo de uso do solo do capítulo 6, que entra pela chave município-ano, também para em 2022.
+
+```{r}
+#| echo: true
+#| fig-cap: "Completude das variáveis do painel por ano, em percentual de observações preenchidas. As células claras de 2022 e 2023 marcam o PIB, que o IBGE ainda não havia publicado."
+#| fig-alt: "Mapa de calor com anos no eixo horizontal e variáveis no eixo vertical, com cores indicando percentual de observações preenchidas."
+#| label: fig-completude-painel
+#| out-width: "100%"
+
+completude <- painel |>
+  summarise(
+    across(c(t2m, precip, n_focos, casos, populacao, pib_mil_reais),
+           ~ 100 * mean(!is.na(.x))),
+    .by = ano
+  ) |>
+  pivot_longer(-ano, names_to = "variavel", values_to = "completude") |>
+  mutate(variavel = recode(variavel,
+                           t2m = "Temperatura", precip = "Precipitação",
+                           n_focos = "Focos", casos = "Dengue",
+                           populacao = "População", pib_mil_reais = "PIB"),
+         variavel = factor(variavel, levels = c("Temperatura", "Precipitação",
+                                                "População", "PIB", "Focos", "Dengue")))
+
+ggplot(completude, aes(factor(ano), variavel, fill = completude)) +
+  geom_tile(colour = "white", linewidth = .8) +
+  geom_text(aes(label = sprintf("%.0f", completude),
+                colour = completude > 55), size = 3.2) +
+  scale_fill_gradient(low = "#fdeee2", high = "#1f4e5f",
+                      limits = c(0, 100), name = "% preenchido") +
+  scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey25"),
+                      guide = "none") +
+  labs(x = NULL, y = NULL,
+       caption = "Painel município-mês: 92 municípios do Rio de Janeiro, 2015–2023.\nValores no interior das células: percentual de observações preenchidas no ano.") +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid = element_blank(),
+        plot.caption = element_text(hjust = 0, size = 9, colour = "grey30"),
+        axis.text.x = element_text(size = 10))
+```
+
+Toda ausência tem uma natureza, e o tratamento depende dela:
+
+- **Ausência de publicação.** A fonte existe, mas o ano ainda não foi divulgado. É o caso do PIB em 2022–2023. Não há o que corrigir: registre a lacuna e limite a análise ao período com dado.
+- **Ausência de coleta.** A fonte cobriria o período, mas o seu pipeline não trouxe o dado — uma estação que não respondeu, um arquivo que falhou no download. Aqui o problema é seu e se resolve buscando outra fonte, interpolando a partir de vizinhos ou excluindo o município com justificativa registrada.
+
+A distinção importa na hora de escrever o método: "dados indisponíveis para 2023" e "falha na coleta de 2023" produzem parágrafos diferentes no artigo, e só a segunda é sua responsabilidade. Uma prática simples é guardar, junto ao painel, uma coluna `fonte_ausencia` (`coleta` ou `publicacao`) para cada variável com lacuna — o leitor do código entende em segundos o que um parágrafo levaria linhas para explicar.
+
+::: {.box-dica3}
+## Padronização por idade: quando a taxa bruta engana
+
+Comparar municípios com estruturas etárias diferentes exige padronização. Um município com população idosa tem mais óbitos por qualquer causa, independentemente de fogo ou poluição; a taxa bruta confunde estrutura etária com risco.
+
+O método direto aplica as taxas específicas por idade de cada município a uma **população-padrão** (a do estado, ou a do Brasil no Censo de 2010). O resultado é a taxa que o município teria se tivesse a estrutura etária da população-padrão.
+
+```{r}
+#| echo: true
+#| eval: false
+library(microdatasus)
+
+# 1. Óbitos por município e faixa etária (SIM)
+faixas <- c("0-4", "5-9", "10-19", "20-39",
+            "40-59", "60-79", "80+")
+
+sim <- fetch_datasus(year_start = 2022, year_end = 2022,
+                     uf = "RJ", information_system = "SIM-DO") |>
+  process_sim() |>
+  mutate(faixa = cut(as.integer(idade_anos),
+                     c(-1, 4, 9, 19, 39, 59, 79, Inf),
+                     labels = faixas))
+
+# 2. Pesos da população-padrão (estrutura do Censo 2010)
+padrao <- c("0-4" = 0.08, "5-9" = 0.09, "10-19" = 0.18,
+            "20-39" = 0.31, "40-59" = 0.22,
+            "60-79" = 0.10, "80+" = 0.02)
+
+# 3. Taxa padronizada = soma(taxa específica × peso)
+sim |>
+  count(id_municipio, faixa) |>
+  left_join(pop_faixa,
+            by = c("id_municipio", "faixa")) |>
+  mutate(taxa = 1e5 * n / populacao_faixa) |>
+  mutate(peso = padrao[as.character(faixa)],
+         taxa_pad = taxa * peso) |>
+  summarise(padronizada = sum(taxa_pad),
+            .by = id_municipio)
+```
+
+A padronização não elimina o confundimento — ela apenas remove a parte atribuível à estrutura etária. O que muda é que a comparação passa a ser justa. Para o painel deste curso, que trabalha com dengue e focos de queimada, a estrutura etária pesa menos do que pesaria em mortalidade geral; ainda assim, vale declarar no método se a taxa é bruta ou padronizada.
+:::
+
+## Documentando o painel
+
+O painel precisa de um **dicionário de variáveis** que acompanhe o arquivo. Sem ele, seis meses depois ninguém sabe se `precip` é milímetros por dia ou por mês — e a resposta errada muda a interpretação de um resultado.
+
+```{r}
+#| echo: true
+#| label: tbl-dicionario
+#| tbl-cap: "Dicionário das variáveis do painel município-mês."
+
+tibble::tribble(
+  ~Variável, ~Descrição, ~Unidade, ~Fonte, ~Agregação,
+  "id_municipio", "Código IBGE do município (7 dígitos)", "—", "IBGE", "chave",
+  "ano_mes", "Primeiro dia do mês de referência", "data", "—", "chave",
+  "ano", "Ano de referência", "—", "derivada", "de `ano_mes`",
+  "mes", "Mês de referência (1 a 12)", "—", "derivada", "de `ano_mes`",
+  "municipio", "Nome do município", "—", "IBGE", "—",
+  "t2m", "Temperatura média do ar", "°C", "NASA POWER", "média mensal",
+  "t2m_max", "Temperatura máxima do ar", "°C", "NASA POWER", "máximo mensal",
+  "t2m_min", "Temperatura mínima do ar", "°C", "NASA POWER", "mínimo mensal",
+  "precip", "Precipitação acumulada", "mm/mês", "NASA POWER", "soma",
+  "umid", "Umidade relativa média", "%", "NASA POWER", "média",
+  "n_focos", "Focos de queimada detectados", "contagem", "BDQueimadas/INPE", "soma",
+  "frp_soma", "Potência radiativa do fogo acumulada", "MW", "BDQueimadas/INPE", "soma",
+  "dias_com_foco", "Dias distintos com ao menos um foco", "dias", "BDQueimadas/INPE", "contagem distinta",
+  "casos", "Casos de dengue notificados", "contagem", "InfoDengue", "soma semanal",
+  "populacao", "População residente estimada", "habitantes", "IBGE", "valor anual repetido",
+  "pib_mil_reais", "PIB municipal a preços correntes", "mil R$", "IBGE", "valor anual",
+  "area_km2", "Área territorial do município", "km²", "IBGE (malha)", "valor único",
+  "inc_dengue_100k", "Incidência de dengue", "casos/100 mil", "derivada", "casos ÷ população",
+  "focos_por_1000km2", "Densidade de focos", "focos/1.000 km²", "derivada", "focos ÷ área"
+) |>
+  knitr::kable()
+```
+
+Além do dicionário, o painel precisa de um registro do que foi feito com ele. Um arquivo de texto curto, gravado junto ao `.rds`, resolve: de onde veio cada variável, qual foi a regra do denominador, quais lacunas existem e por quê.
+
+```{r}
+#| echo: true
+#| eval: false
+saveRDS(painel, here("dados", "processados", "painel_validado.rds"))
+readr::write_csv(painel, here("dados", "processados", "painel_validado.csv"))
+```
+
+::: {.box-dica2}
+**Exercício 9.1** — Calcule a incidência de dengue com dois denominadores diferentes (população do ano e população média do período) e compare o ranking dos dez municípios com maior incidência. A ordem muda? Em quais?
+
+**Exercício 9.2** — Escolha uma variável com lacuna no painel e escreva o parágrafo de método que a descreve, dizendo se a ausência é de coleta ou de publicação. Depois, implemente a coluna `fonte_ausencia` sugerida acima.
+:::
+
+## Resumo do capítulo
+
+- Toda contagem precisa de denominador; sem ele não existe taxa, e sem taxa não existe comparação entre municípios.
+- A população do IBGE é anual: o painel repete o valor do ano nos 12 meses, e essa regra precisa estar escrita no método.
+- Seis verificações baratas (linhas × municípios × meses, chave única, lacunas de clima, de população e de PIB, valores impossíveis) dizem se o painel pode entrar em análise.
+- Lacuna de publicação e lacuna de coleta exigem tratamentos diferentes — e só a segunda é responsabilidade de quem montou o painel.
+- O dicionário de variáveis não é formalidade: sem ele, a unidade de `precip` vira adivinhação seis meses depois.
+- Comparações entre municípios com estruturas etárias diferentes pedem padronização por idade; a taxa bruta engana.

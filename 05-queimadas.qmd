@@ -1,0 +1,350 @@
+## Fogo: focos de queimada com o queimadasR
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+- Entender o que é um "foco de queimada" e por que ele **não** é um incêndio;
+- Conhecer o BDQueimadas e as variáveis que acompanham cada detecção;
+- Usar o `queimadasR` para baixar e processar focos por período, estado e satélite;
+- Resolver o problema de dupla contagem quando vários satélites detectam o mesmo fogo;
+- Agregar focos por município e mês e construir um indicador de exposição.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 5
+[Clique aqui para acessar a apresentação](apresentacoes/05-queimadas_slides.html){target="_blank"}
+:::
+
+## O fogo como exposição
+
+Entre todos os dados ambientais deste curso, o fogo é o que tem a relação mais direta e mais bem documentada com a saúde. A combustão de biomassa emite **material particulado fino (MP~2,5~)**, monóxido de carbono, ozônio troposférico e compostos orgânicos voláteis. Os efeitos vão de irritação de vias aéreas a aumento de internações por asma e DPOC, passando por desfechos cardiovasculares e, em gestantes, baixo peso ao nascer [@sigsgaard2015health].
+
+O Brasil é um caso extremo: concentra a maior parte das queimadas tropicais do planeta, com um calendário bem definido (julho a novembro na Amazônia e no Cerrado, com picos locais na estação seca de cada bioma) e uma fração importante de eventos intencionais — limpeza de pasto, preparo de área agrícola, desmatamento.
+
+::: {.callout-important}
+## A pergunta que define o indicador
+"Quantos focos houve no município?" é uma pergunta diferente de "quanta fumaça a população respirou?". A primeira mede ocorrência; a segunda, exposição. Entre as duas há vento, relevo, altura da fumaça e densidade populacional.
+
+Este capítulo constrói o indicador de **ocorrência**, que é o que os dados permitem medir de forma consistente, e mostra como transformá-lo em um indicador de exposição. O capítulo 8 leva esse indicador para o painel município-mês, junto com clima e saúde.
+:::
+
+## O BDQueimadas e o que é um foco
+
+O **Banco de Dados de Queimadas (BDQueimadas)** do INPE reúne detecções de fogo obtidas por sensores a bordo de satélites. Cada registro é um **pixel** — a menor célula de uma imagem de satélite, aqui um quadrado de 375 m a 2 km de lado — que o algoritmo classificou como fogo ativo no momento em que o satélite passou por cima.
+
+Isso tem três consequências que mudam a interpretação dos números:
+
+1. **Um incêndio produz muitos focos.** Um incêndio de 500 hectares pode gerar dezenas de detecções ao longo de dias, em pixels vizinhos.
+2. **A detecção depende do satélite.** Cada sensor enxerga uma célula de tamanho diferente — a **resolução**, que é o lado desse quadrado. Quanto menor a célula, menor o fogo que o sensor consegue ver. Os sensores em uso têm resolução de 1 km (MODIS), 375 m (VIIRS/NPP) e 2 km (GOES), e o VIIRS detecta fogos pequenos que o MODIS não vê.
+3. **Fogo pequeno e de curta duração passa despercebido.** Queima de restos de cultura em um sítio de dois hectares pode não ser detectada.
+
+Por isso, séries longas costumam fixar um **satélite de referência** — o sensor escolhido como padrão para todo o período. A comparação entre anos fica válida quando o instrumento não muda; quando muda, parte da variação observada é do equipamento, não do fogo.
+
+Logo, a série de focos é um **índice de atividade**, não um censo de incêndios. Comparações entre anos são válidas se a composição de satélites for estável; comparações entre municípios são válidas se a área for considerada (daí o indicador por 1.000 km²).
+
+### As variáveis de cada detecção
+
+O arquivo do BDQueimadas traz, para cada foco, um conjunto de atributos que já respondem a várias perguntas de pesquisa:
+
+| Variável | Significado | Uso típico |
+|:---|:---|:---|
+| `id_foco_bdq` | Identificador único da detecção | Deduplicação, rastreabilidade |
+| `latitude`, `longitude` | Coordenadas do centro do pixel | Mapa, junção espacial |
+| `data_pas` | Data em que o satélite passou e detectou o fogo | Série temporal |
+| `satelite` | Sensor que detectou | Controle de composição da série |
+| `municipio`, `estado`, `bioma` | Atribuição administrativa e ecológica | Agregação |
+| `id_2` | Código IBGE do município (7 dígitos) | **Chave de integração** |
+| `frp` | Potência radiativa do fogo, em MW (energia liberada por segundo) | Intensidade do fogo |
+| `risco_fogo` | Índice de risco calculado pelo INPE | Contexto meteorológico |
+| `numero_dias_sem_chuva` | Dias consecutivos sem precipitação | Medida substituta de secura |
+| `precipitacao` | Precipitação no dia e no local | Confundidor (afeta fogo e saúde) |
+
+A variável `id_2` é o presente que o INPE dá a quem vai integrar dados: ela já traz o código do município, dispensando a junção espacial. Vale conferir, ainda assim, se ela está preenchida em 100% dos registros — em áreas de fronteira agrícola e em unidades de conservação, há falhas.
+
+::: {.callout-warning}
+## FRP não é "tamanho do incêndio"
+O FRP (*Fire Radiative Power*, potência radiativa do fogo) mede a energia que o fogo libera por segundo, em megawatts. É uma medida substituta de **intensidade** — o quanto o fogo está "quente" naquele instante —, não de área queimada. Um incêndio grande e lento pode ter FRP menor que uma queima rápida e intensa.
+
+Além disso, no Brasil o FRP é **ausente em boa parte dos registros** (no recorte do Rio de Janeiro usado neste capítulo, 41% dos focos não têm FRP). Qualquer indicador baseado em FRP precisa declarar como trata essa ausência: descartar, imputar zero (o que confunde "não medido" com "sem energia") ou usar a mediana dos focos com informação.
+:::
+
+## O pacote queimadasR
+
+O `queimadasR` [@queimadasr2026] empacota o fluxo de trabalho do BDQueimadas em quatro funções:
+
+| Função | O que faz |
+|:---|:---|
+| `download_focos()` | Baixa focos por período, estado e satélite (interface amigável, datas em `YYYY-MM-DD`) |
+| `download_fire_spots()` | A função de base: baixa os arquivos anuais consolidados e filtra por período, estado e satélite |
+| `processar_focos()` | Padroniza tipos, remove coordenadas inválidas e deduplica |
+| `mapa_focos()` | Mapa rápido de pontos, com cor por FRP, risco de fogo ou dias sem chuva |
+
+O download usa os **arquivos anuais consolidados** do BDQueimadas — um arquivo comprimido (ZIP) por ano, com todos os satélites e todo o país. Isso tem uma consequência prática importante: baixar um mês de um município custa o mesmo que baixar o ano inteiro do Brasil. O gargalo é a banda, não o filtro.
+
+```{r}
+#| echo: true
+#| eval: false
+library(queimadasR)
+
+# Focos no Rio de Janeiro, de 2015 a 2023, todos os satélites
+focos_rj <- download_focos(
+  start_date        = "2015-01-01",
+  end_date          = "2023-12-31",
+  target_states     = "RJ",
+  deduplicate_final = TRUE
+)
+
+# Só dois satélites, para uma série mais homogênea
+focos_viirs <- download_focos(
+  start_date        = "2015-01-01",
+  end_date          = "2023-12-31",
+  target_states     = "RJ",
+  target_satellites = c("NPP-375", "NOAA-20")
+)
+
+# Padronização e limpeza
+focos_limpos <- processar_focos(focos_rj, remove_duplicates = TRUE)
+```
+
+::: {.callout-note}
+## Por que os dados deste capítulo vêm do WFS, e não da função
+O download dos arquivos anuais do BDQueimadas não é possível de dentro do ambiente onde este livro foi construído (o servidor de arquivos do INPE não responde). Os focos usados aqui foram obtidos do **mesmo BDQueimadas**, pelo serviço WFS do TerraBrasilis — um serviço web que devolve os registros do banco já em formato de tabela —, com filtro geográfico para o estado do Rio de Janeiro e para o mesmo período.
+
+O resultado é o mesmo conjunto de colunas e a mesma semântica; muda apenas o canal de acesso. Os códigos abaixo leem o arquivo local; para reproduzir com o pacote, basta trocar a leitura por `download_focos()` com os argumentos mostrados acima.
+:::
+
+## Deduplicação: o problema que inflaciona qualquer série
+
+Vários satélites passam sobre o mesmo ponto no mesmo dia. Sem tratamento, um único incêndio entra na contagem três, quatro, cinco vezes. O trabalho de remover essas repetições se chama **deduplicação**.
+
+```{r}
+#| echo: true
+#| message: false
+
+library(readr)
+library(dplyr)
+library(lubridate)
+
+focos <- read_csv(here::here("dados", "brutos", "focos_rj.csv"),
+                  show_col_types = FALSE) |>
+  mutate(data = as.Date(data_pas),
+         ano  = year(data),
+         mes  = month(data),
+         id_2 = as.character(id_2))
+
+n_total   <- nrow(focos)
+n_chave   <- n_distinct(paste(focos$latitude, focos$longitude, focos$data))
+n_satel   <- n_distinct(paste(focos$latitude, focos$longitude, focos$data, focos$satelite))
+
+tibble(
+  Etapa = c("Detecções brutas",
+            "Pixels únicos por dia (lat/lon/data)",
+            "Pixels únicos por dia e satélite"),
+  Registros = c(n_total, n_chave, n_satel),
+  `Redução` = c("—",
+                paste0(round(100 * (1 - n_chave / n_total), 1), "%"),
+                paste0(round(100 * (1 - n_satel / n_total), 1), "%"))
+) |>
+  knitr::kable(caption = "Efeito da deduplicação na contagem de focos no Rio de Janeiro (2015–2023).",
+               format.args = list(big.mark = "."))
+```
+
+A diferença entre a primeira e a segunda linha é a **dupla contagem entre satélites**: o mesmo pixel queimando, visto por NPP-375, NOAA-20 e GOES-16 no mesmo dia. A diferença entre a segunda e a terceira é a **dupla contagem entre passagens** do mesmo satélite.
+
+Qual usar? Depende do objetivo:
+
+- **Série histórica longa:** deduplicar por pixel-dia, mas manter a informação de quantos satélites detectaram (um indicador de confiança);
+- **Comparação entre anos recentes:** restringir aos satélites presentes em todo o período, o que evita que a entrada de um sensor novo produza um salto artificial;
+- **Exposição à fumaça:** manter todas as detecções, porque cada uma indica material queimando em um momento — e a fumaça se acumula.
+
+```{r}
+#| echo: true
+#| fig-cap: "Composição da série por satélite. A entrada do NOAA-20 (2018) e a mudança no uso do NPP-375 explicam parte da variação anual: uma série que ignore a composição dos sensores confunde mudança de instrumento com mudança de comportamento do fogo."
+#| fig-alt: "Barras empilhadas por ano mostrando a contribuição de cada satélite no total de focos."
+#| label: fig-satelites
+#| out-width: "100%"
+
+library(ggplot2)
+
+focos |>
+  count(ano, satelite) |>
+  mutate(satelite = forcats::fct_reorder(satelite, n, sum)) |>
+  ggplot(aes(factor(ano), n, fill = satelite)) +
+  geom_col(position = "stack") +
+  scale_fill_viridis_d(option = "mako", direction = -1) +
+  labs(x = "Ano", y = "Detecções", fill = NULL,
+       caption = "Fonte: BDQueimadas/INPE (WFS TerraBrasilis).") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "right", legend.text = element_text(size = 8))
+```
+
+## A distribuição espacial do fogo
+
+O Rio de Janeiro não é a Amazônia, mas queima bastante: **73.760 detecções** entre 2015 e 2023, concentradas em três regiões com lógicas distintas — o norte fluminense (cana-de-açúcar e pastagem), a Região dos Lagos (vegetação de restinga) e a serra (reflorestamento e pasto de altitude).
+
+```{r}
+#| echo: true
+#| fig-cap: "Focos de queimada no estado do Rio de Janeiro, 2015–2023. A concentração no norte fluminense reflete o calendário da cana-de-açúcar; os agrupamentos na serra e na baixada litorânea têm origem diferente, ligada a pastagem e restinga."
+#| fig-alt: "Mapa do estado do Rio de Janeiro com milhares de pontos de focos de queimada, mais densos no norte do estado."
+#| label: fig-mapa-focos
+#| out-width: "85%"
+
+library(sf)
+
+malha_rj <- readRDS(here::here("dados", "processados", "malha_rj.rds"))
+
+focos_sf <- st_as_sf(focos, coords = c("longitude", "latitude"), crs = 4326) |>
+  st_transform(st_crs(malha_rj))
+
+ggplot() +
+  geom_sf(data = malha_rj, fill = "grey96", colour = "grey75", linewidth = .2) +
+  geom_sf(data = focos_sf, colour = "#d35400", size = .25, alpha = .18) +
+  labs(caption = "Fonte: BDQueimadas/INPE. Cada ponto é uma detecção, não um incêndio.") +
+  theme_void(base_size = 12)
+```
+
+O mapa é bonito e enganoso: com 73 mil pontos, a mancha mostra onde há **mais detecções**, o que depende tanto do fogo quanto do tamanho do município. A agregação corrige isso.
+
+## Agregar: do ponto ao município-mês
+
+A agregação tem três decisões: **unidade espacial** (município), **unidade temporal** (mês) e **métrica** (contagem, densidade, intensidade).
+
+```{r}
+#| echo: true
+#| label: tbl-focos-ano
+#| tbl-cap: "Focos de queimada por ano no Rio de Janeiro: total, densidade e intensidade média."
+
+focos_mes <- focos |>
+  mutate(ano_mes = floor_date(data, "month")) |>
+  summarise(
+    n_focos        = n(),
+    dias_com_foco  = n_distinct(data),
+    frp_mediana    = median(frp, na.rm = TRUE),
+    frp_soma       = sum(frp, na.rm = TRUE),
+    pct_frp_ausente = 100 * mean(is.na(frp)),
+    .by = c(id_2, municipio, ano_mes)
+  )
+
+area_mun <- malha_rj |>
+  st_drop_geometry() |>
+  mutate(area_km2 = as.numeric(st_area(malha_rj)) / 1e6) |>
+  select(id_municipio, area_km2)
+
+focos_mes <- focos_mes |>
+  left_join(area_mun, by = c("id_2" = "id_municipio")) |>
+  mutate(focos_1000km2 = 1000 * n_focos / area_km2)
+
+focos_mes |>
+  mutate(ano = year(ano_mes)) |>
+  summarise(
+    `Focos` = sum(n_focos),
+    `Dias com fogo` = sum(dias_com_foco),
+    `FRP mediana (MW)` = round(median(frp_mediana, na.rm = TRUE), 1),
+    `Municípios afetados` = n_distinct(id_2[n_focos > 0]),
+    .by = ano
+  ) |>
+  # ano como texto: senão o separador de milhar escreve "2.015"
+  mutate(ano = as.character(ano)) |>
+  knitr::kable(format.args = list(big.mark = "."))
+```
+
+A tabela já revela um ponto metodológico: **2018 foi um ano atípico para baixo** (2.712 focos, contra 12.089 em 2019). Antes de interpretar como "menos fogo", vale checar a composição de satélites naquele ano e a completude do arquivo — anos com falha na entrada dos dados produzem quedas artificiais.
+
+```{r}
+#| echo: true
+#| fig-cap: "Série mensal de focos no Rio de Janeiro (2015–2023). O pico em setembro-outubro é consistente com a estação seca; a amplitude entre anos, porém, é grande o suficiente para exigir controle de tendência nas análises."
+#| fig-alt: "Gráfico de linhas da contagem mensal de focos no estado, com picos no segundo semestre de cada ano."
+#| label: fig-serie-focos
+#| out-width: "100%"
+
+focos_mes |>
+  summarise(n_focos = sum(n_focos), .by = ano_mes) |>
+  ggplot(aes(ano_mes, n_focos)) +
+  geom_line(colour = "#d35400", linewidth = .6) +
+  geom_point(size = .8, colour = "#d35400") +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  labs(x = NULL, y = "Focos detectados no mês",
+       caption = "Fonte: BDQueimadas/INPE.") +
+  theme_minimal(base_size = 12)
+```
+
+## Fogo e chuva: a primeira integração
+
+Aqui o capítulo cruza a primeira fronteira: juntar fogo (este capítulo) com clima (a coluna de reanálise NASA POWER que já vem pronta no painel), na mesma unidade município-mês. É um ensaio do que o capítulo 8 fará em escala, com todas as fontes.
+
+```{r}
+#| echo: true
+#| fig-cap: "Relação entre precipitação mensal e focos de queimada em Campos dos Goytacazes (2015–2023). A nuvem de pontos tem a forma esperada — mais chuva, menos fogo —, mas a dispersão é grande: a chuva explica parte da variação, não toda."
+#| fig-alt: "Diagrama de dispersão com precipitação mensal no eixo horizontal e número de focos no eixo vertical, com tendência decrescente."
+#| label: fig-fogo-chuva
+#| out-width: "85%"
+
+clima <- readRDS(here::here("dados", "processados", "clima_municipio_mes.rds"))
+
+campos <- focos_mes |>
+  filter(grepl("CAMPOS", municipio)) |>
+  inner_join(clima, by = c("id_2" = "id_municipio", "ano_mes")) |>
+  mutate(precip = coalesce(precip, 0))
+
+ggplot(campos, aes(precip, n_focos)) +
+  geom_point(alpha = .5, colour = "#1f4e5f") +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "#d35400", se = TRUE) +
+  labs(x = "Precipitação acumulada no mês (mm)",
+       y = "Focos no mês",
+       subtitle = sprintf("Campos dos Goytacazes — %d meses observados", nrow(campos)),
+       caption = "Fontes: BDQueimadas/INPE e reanálise NASA POWER.") +
+  theme_minimal(base_size = 12)
+```
+
+Três coisas a observar nessa figura, e que valem para qualquer análise fogo-saúde:
+
+- A relação é **não linear**: abaixo de ~50 mm de chuva, o número de focos varia de 0 a mais de 500; acima de 150 mm, praticamente não há fogo.
+- A **sazonalidade comum** domina. Correlacionar as séries brutas mede, em boa parte, o fato de que ambas têm ciclo anual — não uma relação causal. O capítulo 10 resolve isso com decomposição e resíduos.
+- A **defasagem** importa: a chuva de um mês afeta a vegetação e a umidade do solo nos meses seguintes. Um modelo com chuva contemporânea só captura parte do efeito.
+
+## Construindo o indicador de exposição
+
+Um indicador de exposição baseado em focos precisa responder a três perguntas:
+
+1. **Onde?** O foco ocorreu no município de residência da pessoa ou a até X km dele?
+2. **Quando?** No mês da internação, no mês anterior, ou em uma janela móvel de 30 dias?
+3. **Quanto?** Contagem simples, densidade, FRP acumulado ou dias com fogo?
+
+```{r}
+#| echo: true
+#| eval: false
+library(slider)
+
+exposicao <- focos_mes |>
+  arrange(id_2, ano_mes) |>
+  group_by(id_2) |>
+  mutate(
+    # janela móvel de 3 meses, incluindo o mês corrente
+    focos_3m = slider::slide_index_dbl(
+      n_focos, ano_mes, sum, .before = months(2), .complete = FALSE
+    ),
+    # dias com fogo no mês e no anterior
+    dias_fogo_2m = dias_com_foco + lag(dias_com_foco, default = 0)
+  ) |>
+  ungroup()
+```
+
+A janela móvel é a forma mais defensável de capturar exposição acumulada, porque respeita o calendário: uma janela de "três meses" que atravessa fevereiro tem 89 ou 90 dias, e `slide_index()` lida com isso, enquanto `lag(3)` não.
+
+::: {.box-dica2}
+**Exercício 5.1** — Recalcule a série anual restringindo aos satélites presentes em todos os anos (NPP-375 e AQUA_M-T, por exemplo). A queda de 2018 desaparece? O que isso indica sobre a qualidade da série original?
+
+**Exercício 5.2** — Construa o mapa de focos por 1.000 km² usando `scale_fill_viridis_c()` e compare com o mapa de pontos brutos. Quais municípios "desaparecem" e quais "aparecem" quando a área é considerada?
+
+**Exercício 5.3** — Repita a figura de fogo versus chuva para três municípios com perfis diferentes (Campos dos Goytacazes, Resende e Rio de Janeiro). A inclinação da reta muda? O que explicaria a diferença?
+:::
+
+## Resumo do capítulo
+
+- Um foco é um pixel detectado como fogo ativo, não um incêndio: um evento gera muitos focos, e a detecção depende do satélite.
+- O BDQueimadas traz coordenadas, data, satélite, município, bioma, FRP, risco de fogo e dias sem chuva — e o código IBGE do município (`id_2`), que é a chave de integração.
+- O `queimadasR` automatiza download, padronização, deduplicação e mapeamento, mas não decide por você qual deduplicação usar.
+- A dupla contagem entre satélites é grande e precisa ser tratada de forma explícita; a composição de sensores muda ao longo dos anos e pode fabricar tendências.
+- FRP mede intensidade instantânea, não área queimada, e falta em boa parte dos registros.
+- Densidade (focos por 1.000 km²) é mais comparável entre municípios que a contagem bruta.
+- A relação com a chuva é forte mas não linear, e a sazonalidade comum exige métodos específicos — assunto do capítulo 10.

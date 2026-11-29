@@ -1,0 +1,188 @@
+---
+title: "Agregar: de cada fonte para município-mês"
+subtitle: "Saúde e Ambiente no R — Módulo 8"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## O problema central
+
+<div style="font-size: 80%;">
+
+- Cada fonte chega em uma granularidade diferente.
+- O alvo é uma linha por **município-mês**.
+- O painel do curso: 92 municípios × 108 meses = **9.936 linhas**.
+- Agregar é reduzir; unir é juntar o que já está reduzido.
+- A ordem — agregar, depois unir — é a regra que evita o resto dos erros.
+
+</div>
+
+## As fontes e suas granularidades { .smaller }
+
+| Fonte | Registro original | Tempo de referência |
+|:--|:--|:--|
+| SIM | Óbito | Data do óbito |
+| SINAN | Notificação | Semana epidemiológica |
+| SIH | AIH | Mês de competência |
+| BDQueimadas | Pixel de fogo | Dia |
+| PRODES e PAM | Município ou polígono | Ano |
+| População e renda | Município | Ano |
+| Clima (NASA POWER) | Célula de ~50 km | Dia, já agregado no painel |
+
+## Chave espacial: sete dígitos, como texto
+
+- Código IBGE do município, **7 dígitos**, sempre `character`.
+- `3303302` é Niterói; `330330` não existe.
+- Como número, o zero à esquerda desaparece e a junção falha.
+- Nome do município não é chave: acento, caixa e abreviação quebram.
+- Municípios criados ou desmembrados exigem atenção histórica.
+
+```r
+mutate(id_municipio = as.character(id_municipio))
+```
+
+## Chave temporal: `ano_mes` e a semana epidemiológica
+
+```r
+library(lubridate)
+
+# Primeiro dia do mês: a chave temporal do painel
+mutate(ano_mes = floor_date(data, "month"))
+
+# Semana epidemiológica: use o par (ano, semana)
+mutate(semana = epiweek(data), ano_epi = epiyear(data))
+```
+
+- `epiweek()` sozinho recicla o ano: a semana 1 de 2021 e a de 2022 viram a mesma.
+- Por isso o par `(ano_epi, semana)`.
+- Datas no fim de dezembro são a armadilha clássica.
+
+## A métrica depende da variável { .smaller }
+
+| Tipo de variável | Agregação | Exemplo |
+|:--|:--|:--|
+| Contagem | Soma | Casos, óbitos, internações |
+| Exposição pontual | Soma + dias distintos | Focos e dias com foco |
+| Intensidade | Soma e média | FRP |
+| Exposição contínua | Média, máximo, mínimo | Temperatura e umidade |
+| Acumulado | Soma | Precipitação |
+| Estoque / denominador | Valor anual | Área, população, rebanho |
+
+## Agregando saúde: contar por município e mês
+
+```r
+dengue_mes <- dengue_semana |>
+  group_by(id_municipio, ano_mes) |>
+  summarise(casos = sum(casos, na.rm = TRUE), .groups = "drop")
+```
+
+- Microdado de evento: `count()` ou `sum()`.
+- A soma dos casos **não muda** ao passar de semana para mês.
+- O número de linhas cai; a soma tem de continuar igual.
+
+## Agregando fogo: soma e dias distintos
+
+```r
+focos_mes <- focos |>
+  group_by(id_municipio, ano_mes) |>
+  summarise(
+    n_focos       = n(),
+    frp_soma      = sum(frp, na.rm = TRUE),
+    dias_com_foco = n_distinct(data),
+    .groups = "drop"
+  )
+```
+
+- `n()` conta detecções; `n_distinct(data)` conta dias.
+- Dez focos no mesmo dia não são dez dias de queima.
+- FRP é intensidade: somar e tirar média dão informações diferentes.
+
+## A espinha dorsal: a grade completa
+
+```r
+grade <- tidyr::expand_grid(
+  id_municipio = malha$id_municipio,
+  ano_mes = seq(as.Date("2015-01-01"), as.Date("2023-12-01"), by = "month")
+)
+```
+
+- Crie todas as combinações **antes** de juntar as fontes.
+- Ausência de registro passa a ser zero quando fizer sentido.
+- A grade define a cardinalidade esperada: 92 × 108 = 9.936.
+- Sem grade, município sem notificação desaparece da análise.
+
+## Junções sem mudar a cardinalidade
+
+```r
+painel <- grade |>
+  left_join(clima,  by = c("id_municipio", "ano_mes")) |>
+  left_join(focos,  by = c("id_municipio", "ano_mes")) |>
+  left_join(dengue, by = c("id_municipio", "ano_mes")) |>
+  left_join(pop,    by = c("id_municipio", "ano"))
+```
+
+- `left_join()` a partir da grade preserva todas as linhas.
+- Fonte anual entra com `ano` na chave, não com `ano_mes`.
+- Cada junção em um objeto novo permite conferir linha por linha.
+
+## O erro que estraga o painel em silêncio
+
+- A tabela de uso do solo tem 8 linhas por município, uma por ano.
+- Juntar só por `id_municipio` replica cada linha 8 vezes.
+- O total de focos fica inflado — e o gráfico continua parecendo plausível.
+
+```r
+# Incorreto
+left_join(focos, uso, by = "id_municipio")
+
+# Correto
+left_join(focos, uso, by = c("id_municipio", "ano"))
+```
+
+## Três verificações obrigatórias
+
+<div style="font-size: 80%;">
+
+1. `nrow()` não aumentou, ou aumentou exatamente como esperado.
+2. `n_distinct()` da chave é igual ao número de linhas.
+3. A soma das variáveis aditivas permanece igual.
+
+```r
+nrow(antes) == nrow(depois)
+anyDuplicated(painel[c("id_municipio", "ano_mes")]) == 0
+sum(antes$n_focos) == sum(depois$n_focos)
+```
+
+</div>
+
+## Para praticar
+
+<div style="font-size: 80%;">
+
+1. Refaça a junção de uso do solo sem `ano`. Quantas linhas surgem e qual o erro relativo na soma de casos?
+2. Agregue os focos por município e mês usando `n()` e, depois, `n_distinct(data)`. Compare as duas colunas.
+3. Construa a grade do seu estado e confira se o número de linhas é municípios × meses.
+
+</div>
+
+## Resumo
+
+- Agregar é reduzir cada fonte à chave `id_municipio` + `ano_mes`.
+- A métrica segue o tipo da variável: soma, média, máximo, dias distintos.
+- A grade completa garante que ausência de registro não vire ausência de linha.
+- Junção com chave incompleta replica linhas e infla totais sem avisar.
+- Três verificações depois de cada junção custam segundos e salvam a análise.
+
+Próximo módulo: o painel final — denominador, validação e documentação.

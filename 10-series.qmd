@@ -1,0 +1,352 @@
+## Séries temporais: ritmo, tendência e defasagem
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+
+- Reconhecer os três padrões de uma série mensal: tendência, calendário (sazonalidade) e ruído;
+- Suavizar a série com média móvel para enxergar o nível sem o ciclo anual;
+- Separar tendência, sazonalidade e resíduo com a decomposição STL;
+- Testar se existe tendência (Mann-Kendall) e medir o tamanho dela (Sen);
+- Calcular anomalias e correlação cruzada sem confundir calendário com associação.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 10
+[Clique aqui para acessar a apresentação](apresentacoes/10-series_slides.html){target="_blank"}
+:::
+
+## O que muda quando o dado é uma série
+
+Uma série temporal é uma variável medida sempre na mesma unidade de tempo — aqui, casos de dengue por mês. A diferença em relação a uma tabela comum é que os valores não são independentes: o número de casos de um mês carrega informação do mês anterior e do mesmo mês do ano passado. Três padrões aparecem em quase todo dado de saúde:
+
+- **Sazonalidade**: o valor de março se parece com o de março do ano anterior, porque o mosquito, a chuva e a procura por atendimento seguem o calendário.
+- **Tendência**: o nível médio pode subir ou descer ao longo dos anos, por mudança de população, de diagnóstico ou de notificação.
+- **Autocorrelação**: meses vizinhos se parecem entre si, então duas observações seguidas não são duas informações independentes.
+
+Ignorar isso produz três erros previsíveis:
+
+| Erro | Como aparece | Consequência |
+|:---|:---|:---|
+| Correlacionar duas séries sazonais | Dengue e focos de queimada "andam juntos" | Coeficiente alto e falso: as duas séries respondem ao calendário, não uma à outra |
+| Testar tendência com regressão simples | `lm(casos ~ tempo)` | Erro-padrão subestimado, p-valor otimista |
+| Escolher a defasagem antes de olhar | "vou usar um mês" | A defasagem real pode ser 0, 2 ou 4 meses, e você não descobre |
+
+A série usada aqui vem do painel montado no capítulo 9: casos de dengue somados entre os 92 municípios do Rio de Janeiro, mês a mês, de 2015 a 2023.
+
+```{r}
+#| echo: true
+
+library(dplyr)
+library(lubridate)
+library(ggplot2)
+library(tsibble)
+library(feasts)
+library(fabletools)
+
+painel <- readRDS(here::here("dados", "processados", "painel_municipio_mes.rds"))
+
+# uma linha por mês: somamos os casos do estado e tiramos a média do clima
+serie <- painel |>
+  summarise(casos = sum(casos, na.rm = TRUE),
+            focos = sum(n_focos, na.rm = TRUE),
+            chuva = mean(precip, na.rm = TRUE),
+            temp  = mean(t2m, na.rm = TRUE),
+            .by = ano_mes) |>
+  arrange(ano_mes) |>
+  mutate(mes_ym = yearmonth(ano_mes)) |>
+  as_tsibble(index = mes_ym)
+
+serie |> as_tibble() |> head(3)
+```
+
+## O primeiro olhar: o gráfico da série
+
+Antes de qualquer teste, olhe a série inteira. A @fig-serie-dengue mostra os casos notificados por mês, de janeiro de 2015 a dezembro de 2023.
+
+```{r}
+#| echo: true
+#| fig-cap: "Casos mensais de dengue no estado do Rio de Janeiro (2015–2023). O padrão dominante é sazonal, com picos no primeiro semestre; a altura dos picos muda muito de ano para ano."
+#| fig-alt: "Série mensal de casos de dengue com picos recorrentes no primeiro semestre e anos de epidemia bem acima da média."
+#| label: fig-serie-dengue
+#| out-width: "100%"
+
+ggplot(serie, aes(ano_mes, casos)) +
+  geom_line(colour = "#1f4e5f", linewidth = .7) +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  labs(x = NULL, y = "Casos notificados no mês",
+       caption = "Fonte: InfoDengue, agregado por município e mês.") +
+  theme_minimal(base_size = 12)
+```
+
+Três coisas ficam visíveis. Primeiro, o ciclo anual: a série sobe no verão e cai no inverno, sempre. Segundo, a altura dos picos varia muito — 2016 e 2023 ficaram várias vezes acima dos anos vizinhos. Terceiro, o nível médio não sobe de forma consistente ao longo dos nove anos. Cada uma dessas observações tem um método próprio nas seções seguintes.
+
+## Média móvel: o nível por baixo do ruído
+
+A média móvel de 12 meses troca cada mês pela média dos 12 meses terminados nele. Como a janela cobre um ciclo anual completo, o sobe-e-desce do calendário se cancela e sobra o nível.
+
+A @fig-media-movel repete a série em cinza e desenha por cima a média móvel de 12 meses.
+
+```{r}
+#| echo: true
+#| fig-cap: "Casos mensais de dengue (linha fina) e média móvel de 12 meses (linha grossa). A média móvel apaga o ciclo anual e mostra o nível: pico de cerca de 12 mil casos por mês em meados de 2016, mínimo de menos de 300 em 2021 e volta a 8,5 mil no fim de 2023."
+#| fig-alt: "Série mensal em cinza com uma linha grossa suavizada que sobe até 2016, cai até 2021 e volta a subir."
+#| label: fig-media-movel
+#| out-width: "100%"
+
+library(slider)
+
+serie |>
+  as_tibble() |>
+  mutate(media_movel = slide_dbl(casos, mean, .before = 11, .complete = TRUE)) |>
+  ggplot(aes(ano_mes)) +
+  geom_line(aes(y = casos), colour = "grey75", linewidth = .5) +
+  geom_line(aes(y = media_movel), colour = "#1f4e5f", linewidth = 1) +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  labs(x = NULL, y = "Casos por mês",
+       caption = "Média móvel de 12 meses; os 11 primeiros meses ficam sem valor.") +
+  theme_minimal(base_size = 12)
+```
+
+A leitura é rápida: a linha grossa sobe até o fim de 2016 (cerca de 9,4 mil casos por mês), desce até 2021 (menos de 500) e volta a subir até 2023 (8,6 mil). É um ciclo longo de alta e baixa, não uma subida ou queda constante — e é esse movimento lento que o teste da próxima seção resume em um único número. Duas consequências práticas: os 11 primeiros meses ficam sem valor, porque a janela está incompleta, e a média móvel **não** deve ser usada como desfecho em modelo — cada ponto já é uma média de 12 observações, o que embaralha a data do evento.
+
+::: {.box-dica}
+**Faça assim.** Use janela de 12 meses para série mensal, 4 trimestres para trimestral e 7 dias para diária: a janela precisa cobrir exatamente um ciclo. E escreva a janela na legenda — "média móvel de 12 meses" e "média móvel de 3 meses" produzem figuras diferentes com o mesmo nome.
+:::
+
+## Decomposição STL: tendência, calendário e resíduo
+
+O STL (*seasonal-trend decomposition using loess*) separa a série em três pedaços: a tendência (variação lenta), a sazonalidade (o padrão que se repete todo ano) e o resíduo (o que sobra depois de tirar as duas). A @fig-stl mostra os quatro painéis, do observado ao resíduo.
+
+```{r}
+#| echo: true
+#| fig-cap: "Decomposição STL da série de dengue: observado, tendência, componente sazonal e resíduo. O resíduo é o que resta depois de removidos o nível e o calendário — e é nele que se procura a associação com exposições."
+#| fig-alt: "Quatro painéis: série observada, tendência suavizada, componente sazonal repetitiva e resíduo oscilando em torno de zero."
+#| label: fig-stl
+#| out-width: "100%"
+
+decomp <- serie |>
+  model(STL(casos ~ season(window = 13))) |>
+  components()
+
+comp <- as_tibble(decomp) |>
+  mutate(ano_mes = as.Date(mes_ym))
+
+comp_long <- comp |>
+  select(ano_mes, casos, trend, season_year, remainder) |>
+  tidyr::pivot_longer(-ano_mes, names_to = "componente", values_to = "valor") |>
+  mutate(componente = factor(componente,
+                             levels = c("casos", "trend", "season_year", "remainder"),
+                             labels = c("Observado", "Tendência", "Sazonalidade", "Resíduo")))
+
+ggplot(comp_long, aes(ano_mes, valor)) +
+  geom_line(colour = "#1f4e5f", linewidth = .5) +
+  facet_wrap(~componente, ncol = 1, scales = "free_y") +
+  scale_x_date(date_breaks = "2 years", date_labels = "%Y") +
+  labs(x = NULL, y = NULL,
+       caption = "Decomposição STL (janela sazonal = 13 meses).") +
+  theme_minimal(base_size = 11)
+```
+
+O número `window = 13` controla a rigidez do ciclo: 13 meses é a configuração padrão do pacote e permite que a sazonalidade mude um pouco de forma ao longo dos anos. Uma janela grande demais impõe um calendário fixo e esconde mudanças reais, como a troca do sorotipo dominante.
+
+O painel que interessa é o último. Nele não há mais nem nível nem calendário: se a exposição (fogo, clima) tiver efeito sobre a dengue, é nesse resíduo que ele aparece. É por isso que a decomposição vem antes de qualquer correlação.
+
+## Tendência: Mann-Kendall e Sen
+
+Mann-Kendall responde a uma pergunta simples: ao longo do tempo, a série sobe ou desce de forma consistente? Ele não exige que a tendência seja uma reta nem que os dados tenham distribuição normal, e por isso é o teste usual em séries ambientais [@mann1945; @kendall1975]. A inclinação de Sen dá o tamanho do efeito: quantos casos por mês a série muda, em média.
+
+```{r}
+#| echo: true
+#| label: tbl-mankendall
+#| tbl-cap: "Teste de Mann-Kendall e inclinação de Sen para a série mensal de dengue."
+
+mk <- Kendall::MannKendall(ts(serie$casos))
+sen <- trend::sens.slope(ts(serie$casos))
+
+# formata números no padrão brasileiro (vírgula decimal)
+fmt <- function(x, dig) format(round(x, dig), nsmall = dig, decimal.mark = ",", trim = TRUE)
+
+tibble::tibble(
+  Estatística = c("Tau de Kendall", "p-valor", "Inclinação de Sen (casos/mês)",
+                  "IC 95% inferior", "IC 95% superior"),
+  Valor = c(fmt(mk$tau, 3), fmt(mk$sl, 3),
+            fmt(sen$estimates, 2), fmt(sen$conf.int[1], 2), fmt(sen$conf.int[2], 2))
+) |>
+  knitr::kable()
+```
+
+A leitura: o tau é negativo e o p-valor é pequeno, então existe tendência de queda. Mas o tamanho é modesto — cerca de 15 casos por mês, o que soma algo em torno de 1.600 casos ao longo dos nove anos, menos de 0,5% do total notificado. Diante de uma série que vai de 160 a 24 mil casos no mês, essa tendência é desprezível na prática. Conclusão que interessa: não é a tendência que atrapalha a análise, é o ciclo anual.
+
+::: {.callout-warning}
+## Mann-Kendall supõe meses independentes
+O teste assume que as observações não são correlacionadas no tempo. Em série mensal com sazonalidade forte, ele tende a achar tendência onde não há, e o p-valor fica pequeno demais.
+
+Se a tendência for parte central do seu relatório, existem correções (Mann-Kendall modificado, pré-branqueamento) ou, melhor, um modelo que controle sazonalidade e autocorrelação e reporte o intervalo de confiança — não só o p-valor.
+:::
+
+## Sazonalidade: o calendário como variável
+
+A @fig-sazonalidade resume o calendário: para cada mês do ano, a média dos casos nos nove anos, com uma faixa de incerteza.
+
+```{r}
+#| echo: true
+#| fig-cap: "Perfil sazonal médio da dengue (2015–2023): média dos casos por mês do ano, com intervalo de confiança de 95%. O pico em março-abril e o vale em agosto-setembro definem o calendário da doença no estado."
+#| fig-alt: "Gráfico de barras com a média de casos por mês do ano, com pico em março e abril e vale em agosto e setembro."
+#| label: fig-sazonalidade
+#| out-width: "90%"
+
+serie |>
+  as_tibble() |>
+  mutate(mes = factor(month(ano_mes), levels = 1:12,
+                      labels = c("jan", "fev", "mar", "abr", "mai", "jun",
+                                 "jul", "ago", "set", "out", "nov", "dez"))) |>
+  summarise(media = mean(casos),
+            ep = sd(casos) / sqrt(n()),
+            .by = mes) |>
+  ggplot(aes(mes, media)) +
+  geom_col(fill = "#17a589", alpha = .8) +
+  geom_errorbar(aes(ymin = media - 1.96 * ep, ymax = media + 1.96 * ep), width = .2) +
+  scale_y_continuous(labels = scales::label_number(big.mark = ".")) +
+  labs(x = NULL, y = "Casos médios no mês",
+       caption = "Média e IC 95% calculados sobre os 9 anos da série.") +
+  theme_minimal(base_size = 12)
+```
+
+O pico de março-abril é consistente; a diferença entre junho e julho, não. O intervalo de confiança aqui é ingênuo, porque supõe que os anos são independentes entre si — serve para leitura exploratória, não para afirmar diferença entre meses próximos.
+
+## Anomalias: este mês foi atípico?
+
+Anomalia é a diferença entre o observado e o esperado para aquele mês, dividida pela variação típica daquele mês. O resultado, chamado de z, é comparável entre meses de níveis diferentes: z = 2 significa "dois desvios-padrão acima do normal para aquele mês".
+
+A @fig-anomalias põe os anos nas linhas e os meses nas colunas: vermelho é acima do esperado, azul é abaixo.
+
+```{r}
+#| echo: true
+#| fig-cap: "Anomalias padronizadas de dengue por ano e mês. Células em vermelho indicam meses acima do esperado para aquele mês do ano; em azul, abaixo. O padrão mostra 2023 e o verão de 2016 como os momentos mais acima do esperado, e 2020–2021 como os mais abaixo."
+#| fig-alt: "Mapa de calor com anos nas linhas e meses nas colunas, com cores divergentes indicando anomalias positivas e negativas."
+#| label: fig-anomalias
+#| out-width: "100%"
+
+anom <- serie |>
+  as_tibble() |>
+  mutate(ano = year(ano_mes), mes = month(ano_mes)) |>
+  group_by(mes) |>
+  mutate(z = (casos - mean(casos)) / sd(casos)) |>
+  ungroup()
+
+ggplot(anom, aes(factor(mes), factor(ano), fill = z)) +
+  geom_tile(colour = "white", linewidth = .4) +
+  scale_fill_gradient2(low = "#1f4e5f", mid = "white", high = "#d35400",
+                       midpoint = 0, name = "z") +
+  scale_x_discrete(labels = c("jan", "fev", "mar", "abr", "mai", "jun",
+                              "jul", "ago", "set", "out", "nov", "dez")) +
+  labs(x = NULL, y = NULL,
+       caption = "Anomalia padronizada em relação à média do mesmo mês (2015–2023).") +
+  theme_minimal(base_size = 11)
+```
+
+A média das anomalias por ano confirma o que o olho vê: 2023 é o ano mais acima do esperado (cerca de 1,5 desvio), seguido de 2015 e 2016; 2020 e 2021 ficam claramente abaixo. A anomalia serve para dois usos: descrever anos epidêmicos sem depender do nível absoluto e criar uma variável comparável entre municípios de tamanhos diferentes.
+
+## Correlação cruzada: quem vem antes
+
+A correlação cruzada (CCF, *cross-correlation function*) mede a correlação entre duas séries em cada defasagem — ou seja, testa se o valor de hoje de uma série se associa ao valor de outra série neste mês, no mês passado, dois meses atrás e assim por diante. Defasagem (*lag*) é exatamente isso: quantos meses de distância entre a exposição e o desfecho.
+
+A @fig-ccf mostra a CCF entre focos de queimada e casos de dengue em duas versões: nas séries como chegaram (painel de cima) e nos resíduos do STL (painel de baixo). As linhas tracejadas marcam a faixa em que a correlação é compatível com zero.
+
+```{r}
+#| echo: true
+#| fig-cap: "Correlação cruzada entre focos de queimada e casos de dengue, nas séries brutas (painel superior) e nos resíduos da decomposição STL (painel inferior). Na série bruta, as defasagens em torno de zero saem da faixa de significância; nos resíduos, tudo fica dentro dela."
+#| fig-alt: "Dois painéis de barras de correlação cruzada por defasagem, o primeiro com barras além das linhas tracejadas e o segundo com barras próximas de zero."
+#| label: fig-ccf
+#| out-width: "100%"
+
+library(patchwork)
+
+ccf_df <- function(x, y, lag_max = 6) {
+  cc <- ccf(x, y, lag.max = lag_max, plot = FALSE)
+  tibble::tibble(lag = as.numeric(cc$lag), acf = as.numeric(cc$acf))
+}
+
+bruta <- ccf_df(serie$casos, serie$focos)
+resid <- ccf_df(comp$remainder, as.numeric(scale(serie$focos)))
+
+limite <- 1.96 / sqrt(nrow(serie))   # faixa de significância a 5%
+
+plot_ccf <- function(df, titulo) {
+  ggplot(df, aes(lag, acf)) +
+    geom_hline(yintercept = 0, colour = "grey75", linewidth = .3) +
+    geom_col(aes(fill = abs(acf) > limite), width = .6, show.legend = FALSE) +
+    geom_hline(yintercept = c(-1, 1) * limite,
+               linetype = "dashed", colour = "#d35400", linewidth = .4) +
+    scale_fill_manual(values = c(`TRUE` = "#1f4e5f", `FALSE` = "grey70")) +
+    scale_y_continuous(expand = expansion(mult = c(.06, .12))) +
+    labs(x = "Defasagem (meses)", y = "Correlação", subtitle = titulo) +
+    theme_minimal(base_size = 11) +
+    theme(plot.subtitle = element_text(face = "bold", margin = margin(b = 2)),
+          plot.margin   = margin(4, 8, 4, 4))
+}
+
+plot_ccf(bruta, "Séries brutas") / plot_ccf(resid, "Resíduos do STL")
+```
+
+O contraste é a lição do capítulo. Na série bruta aparece correlação em torno da defasagem zero, e ela é **negativa**: mais fogo no mês, menos dengue no mesmo mês. Isso não é biologia, é calendário — o fogo se concentra na estação seca, quando a dengue está em queda. Nos resíduos, depois de removidos nível e sazonalidade, as barras ficam dentro da faixa tracejada: não há evidência de que a variação fora do calendário do fogo anteceda a da dengue no estado como um todo.
+
+Isso não quer dizer que não exista efeito. Quer dizer que ele não é detectável na agregação estadual, onde a exposição de um município se dilui na média dos outros 91. O capítulo 12 refaz a análise no nível municipal, que é onde a variação de fogo é grande.
+
+::: {.box-dica}
+**Regra prática para CCF.** (1) Remova tendência e sazonalidade das duas séries antes de correlacionar; (2) leia só as defasagens positivas, em que a exposição vem antes do desfecho; (3) lembre que testar 13 defasagens aumenta a chance de falso positivo; (4) trate o resultado como exploratório — correlação cruzada não controla confundidores.
+:::
+
+::: {.box-dica3}
+**Quando você quiser ir além: defasagens distribuídas (DLNM).** Se a exposição age ao longo de vários meses, escolher uma única defasagem joga informação fora. Os modelos de defasagem distribuída (DLNM) estimam um efeito para cada mês passado e somam esses efeitos num efeito acumulado; é a abordagem mais usada em saúde ambiental e o pacote `dlnm` implementa. O código abaixo não é executado no curso — está aqui como ponto de partida para quem for seguir na pesquisa, com as duas decisões que importam: o horizonte de defasagens (quatro meses é o plausível para dengue) e a forma da relação (linear supõe efeito proporcional; splines permitem não linearidade).
+
+```{r}
+#| echo: true
+#| eval: false
+
+library(dlnm)
+library(splines)
+
+# matriz de exposição: focos no mês e nos quatro meses anteriores
+cb <- crossbasis(painel$n_focos, lag = 4,
+                 argvar = list(fun = "lin"),
+                 arglag = list(fun = "ns", knots = 2))
+
+# modelo com sazonalidade e tendência controladas
+modelo <- glm(casos ~ cb + ns(as.numeric(ano_mes), df = 6) + factor(mes) +
+                offset(log(populacao)),
+              family = quasipoisson(), data = painel)
+
+# efeito acumulado ao longo das defasagens
+crosspred(cb, modelo, at = 10, cumul = TRUE)
+```
+:::
+
+## O que a série agregada esconde
+
+| Problema | Efeito na análise |
+|:---|:---|
+| Agregação estadual | Dilui a exposição local: municípios com muito fogo e poucos casos desaparecem na média |
+| Semana epidemiológica × mês | Defasagens de 2 a 6 semanas se perdem na agregação mensal |
+| Mudança de critério de notificação | Cria quebra de série que parece tendência |
+| Subnotificação variável | Anos com mais campanha notificam mais, sem mais doença |
+
+::: {.box-dica2}
+**Exercícios**
+
+**10.1** — Refaça a decomposição STL com `window = 7` e `window = 25`. O componente sazonal muda de forma ao longo da série? Em que anos a mudança é mais visível?
+
+**10.2** — Calcule Mann-Kendall para a série de focos de queimada do estado. Compare com o resultado da dengue e discuta por que a tendência do fogo é mais sensível à troca de satélites do que à variação real.
+
+**10.3** — Repita a CCF nos resíduos para um município específico (Campos dos Goytacazes, por exemplo). A associação reaparece? Em que defasagem?
+:::
+
+## Resumo do capítulo
+
+- Em série temporal os valores não são independentes: sazonalidade, tendência e autocorrelação invalidam métodos pensados para observações soltas.
+- A média móvel de 12 meses mostra o nível sem o ciclo anual, mas não serve como desfecho em modelo.
+- O STL separa nível, calendário e resíduo; é no resíduo que se procura a associação com exposições.
+- Mann-Kendall e Sen descrevem tendência sem supor normalidade, mas supõem meses independentes — e séries mensais raramente são.
+- A anomalia padronizada responde "este mês foi atípico?" e permite comparar anos e municípios de tamanhos diferentes.
+- A CCF entre séries brutas mede calendário compartilhado; só a CCF em resíduos é informativa sobre associação.

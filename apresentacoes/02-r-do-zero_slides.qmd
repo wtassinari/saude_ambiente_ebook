@@ -1,0 +1,226 @@
+---
+title: "O R do zero: o mínimo para começar"
+subtitle: "Saúde e Ambiente no R — Módulo 2"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## Você não precisa saber programar
+
+<div style="font-size: 80%;">
+
+- O curso usa R como **ferramenta**, não como fim.
+- São cerca de dez comandos, repetidos com dados diferentes.
+- Ninguém aqui vai escrever pacote, função recursiva ou algoritmo.
+- Você vai aprender a **copiar, rodar, ler o resultado e corrigir**.
+- Se já usa R: pule para o capítulo 3.
+
+</div>
+
+## Instalar: dois programas, não um
+
+| Programa | Para que serve |
+|:--|:--|
+| **R** | A linguagem, o motor que faz as contas |
+| **Positron** (ou RStudio) | A janela onde você escreve e vê os resultados |
+
+- Instale o R primeiro, o editor (Positron ou RStudio) depois.
+- Os dois são gratuitos e existem para Windows, macOS e Linux.
+- Sem o R, o editor não abre: a ordem importa.
+
+## Console e script
+
+<div style="font-size: 80%;">
+
+- **Console:** executa na hora e esquece. Serve para testar.
+- **Script:** arquivo `.R` salvo no projeto. É o que você entrega.
+- Rode uma linha do script com `Ctrl+Enter` (Windows) ou `Cmd+Enter` (macOS).
+- Regra do curso: nada de análise séria digitada só no console.
+- O script é o registro do que foi feito — sem ele não há reprodutibilidade.
+
+</div>
+
+## O projeto: a pasta que organiza tudo
+
+- Um projeto (`.Rproj`) amarra o R a uma pasta.
+- Assim os caminhos são relativos: `"dados/painel.rds"` funciona em qualquer computador.
+- Sem projeto, o R "pisa" em outro lugar e não acha o arquivo.
+
+```r
+# Onde o R está pisando agora?
+getwd()
+
+# O que tem nesta pasta?
+list.files()
+```
+
+## O erro mais comum de todos
+
+<div style="font-size: 80%;">
+
+- Mensagem: `cannot open file ... No such file or directory`.
+- Quase nunca é o arquivo: é o **diretório de trabalho**.
+- Confira com `getwd()` se você está na pasta do projeto.
+- Confira o nome exato, com acento, maiúscula e extensão.
+- No Windows, a barra é `/` ou `\\`, nunca `\` sozinho.
+
+</div>
+
+## Objetos: dar nome às coisas
+
+```r
+# Guarda o número 92 no objeto "municipios"
+municipios <- 92
+
+# Usa o objeto em uma conta
+casos_por_municipio <- 7382 / municipios
+casos_por_municipio
+
+# Um vetor: vários valores no mesmo objeto
+ufs <- c("RJ", "SP", "MG")
+length(ufs)
+```
+
+- `<-` é o sinal de atribuição: "guarde isto com este nome".
+- Nome de objeto não tem espaço, acento nem começa com número.
+
+## O data frame: a planilha do R
+
+```r
+library(readr)
+
+# Lê um arquivo que já está no projeto
+painel <- read_rds("dados/processados/painel_municipio_mes.rds")
+
+# Quantas linhas e colunas?
+dim(painel)
+
+# As primeiras linhas
+head(painel)
+```
+
+- Cada **linha** é uma observação: um município em um mês.
+- Cada **coluna** é uma variável: casos, temperatura, população.
+- `View(painel)` abre a planilha para olhar; não use dentro do script final.
+
+## Os seis verbos do dplyr
+
+| Verbo | O que faz | Em português |
+|:--|:--|:--|
+| `filter()` | escolhe linhas | filtrar |
+| `select()` | escolhe colunas | selecionar |
+| `mutate()` | cria ou altera coluna | criar |
+| `arrange()` | ordena | ordenar |
+| `group_by()` | agrupa | agrupar |
+| `summarise()` | resume o grupo | resumir |
+
+- Com esses seis, mais `left_join()`, se faz quase todo o curso.
+
+## Filtrar e selecionar
+
+```r
+library(dplyr)
+
+# Casos de dengue em Niterói (código 3303302) em 2020
+niteroi_2020 <- painel |>
+  filter(id_municipio == "3303302", ano == 2020) |>
+  select(id_municipio, ano_mes, casos, inc_dengue_100k)
+
+niteroi_2020
+```
+
+- `|>` é o "e então": passa o resultado para a próxima linha.
+- Texto vai entre aspas; número não.
+
+## Criar coluna, agrupar e resumir
+
+```r
+# Uma coluna nova
+painel |>
+  mutate(casos_por_dia = casos / days_in_month(ano_mes))
+
+# Média de casos por município
+painel |>
+  group_by(id_municipio) |>
+  summarise(media_casos = mean(casos, na.rm = TRUE),
+            .groups = "drop")
+```
+
+- `na.rm = TRUE` avisa: "ignore os valores ausentes".
+- Sem `na.rm`, uma única lacuna devolve `NA` como resultado.
+
+## A ordem importa
+
+```r
+# Certo: agrupa e depois resume
+painel |>
+  group_by(id_municipio) |>
+  summarise(total = sum(casos))
+
+# Errado: resume tudo de uma vez, sem grupo
+painel |>
+  summarise(total = sum(casos))
+```
+
+- `summarise()` sem `group_by()` devolve **uma** linha.
+- É o erro silencioso mais frequente de quem está começando.
+
+## Ler um arquivo que veio de fora
+
+```r
+# CSV com vírgula e decimal com ponto (padrão internacional)
+read_csv("dados/brutos/tabela.csv")
+
+# CSV brasileiro: ponto e vírgula e decimal com vírgula
+read_csv2("dados/brutos/tabela_br.csv")
+
+# Excel
+readxl::read_excel("dados/brutos/tabela.xlsx")
+```
+
+- `read_csv` e `read_csv2` não são a mesma coisa.
+- Se as colunas vierem trocadas, o separador está errado.
+
+## Os cinco erros que travam todo mundo { .smaller }
+
+| Mensagem | Causa provável | O que fazer |
+|:--|:--|:--|
+| `could not find function` | pacote não carregado | `library(pacote)` |
+| `object not found` | nome errado ou não criado | confira maiúsculas |
+| `cannot open file` | diretório errado | `getwd()`, use projeto |
+| `unexpected symbol` | vírgula, aspas ou parêntese | conte os pares |
+| `there is no package` | pacote não instalado | `install.packages()` |
+
+## Para praticar
+
+<div style="font-size: 80%;">
+
+1. Crie um projeto novo, um script `01-teste.R` e salve.
+2. Crie um objeto com o número de municípios do seu estado e multiplique por 12.
+3. Leia o painel do curso, veja `dim()` e as cinco primeiras linhas.
+4. Filtre seu município e o ano de 2023; quantas linhas sobraram?
+5. Agrupe por ano e calcule o total de casos. O resultado faz sentido?
+
+</div>
+
+## Resumo
+
+- R e RStudio são dois programas; o projeto amarra o R à pasta certa.
+- Objeto é um nome para um valor; data frame é a planilha.
+- Seis verbos do `dplyr` resolvem quase tudo: filtrar, selecionar, criar, ordenar, agrupar, resumir.
+- `|>` encadeia as etapas na ordem em que você pensa.
+- Quase todo erro de iniciante é caminho de arquivo, nome de objeto ou pacote não carregado.
+
+Próximo módulo: de onde vêm os dados e quais pacotes usamos.

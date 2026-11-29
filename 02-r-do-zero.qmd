@@ -1,0 +1,245 @@
+## O R do zero: o mínimo para começar
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+- Instalar o R e o Positron (ou RStudio) e abrir um projeto;
+- Entender o que são objetos, funções e data frames;
+- Ler um arquivo de dados do curso dentro do projeto;
+- Usar os seis verbos do `dplyr` que resolvem quase tudo;
+- Reconhecer e corrigir os cinco erros que mais travam quem está começando.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 2
+[Clique aqui para acessar a apresentação](apresentacoes/02-r-do-zero_slides.html){target="_blank"}
+:::
+
+## Antes de tudo: você não precisa saber programar
+
+Este capítulo existe porque a maior parte dos materiais de R assume que o leitor já programou em alguma linguagem. Não é o caso aqui. Vamos começar do começo: instalar, abrir, escrever uma linha, entender o que aconteceu.
+
+O R é uma linguagem, mas o uso que faremos dele é bem estreito: **ler arquivos, filtrar linhas, criar colunas, agrupar e resumir, fazer gráficos**. São umas vinte funções, repetidas em combinações diferentes. Quem aprende essas vinte funções consegue executar todo o restante do curso.
+
+::: {.box-dica}
+## Se você já usa R
+Pule para a seção [Os seis verbos do dplyr]. As seções de instalação e de objetos são para quem nunca abriu o programa.
+:::
+
+## Instalar: dois programas, não um
+
+Quem está começando costuma confundir os dois. A diferença importa:
+
+| Programa | O que é | Para que serve |
+|:---|:---|:---|
+| **R** | A linguagem e o motor de cálculo | Executar as contas; é o que faz o trabalho |
+| **Positron** (ou RStudio) | O editor | Escrever o código, ver os resultados, organizar arquivos |
+
+Instale o R primeiro (<https://cran.r-project.org>) e o Positron depois (<https://positron.posit.co>). O RStudio funciona igual e serve perfeitamente; o Positron é o ambiente que a FIOCRUZ vem adotando.
+
+Depois de instalar, abra o Positron. Você verá algo parecido com quatro áreas: o **editor** (onde se escreve e salva o código), o **console** (onde o código roda), o **ambiente** (lista o que existe na memória) e o **painel de arquivos/gráficos** (canto inferior direito).
+
+## A diferença entre console e script
+
+No **console**, você digita e o R responde na hora. É bom para testar, ruim para guardar: quando você fecha o programa, o que estava no console desaparece.
+
+No **script** (arquivo `.R` ou `.qmd`), o código fica salvo. Você escreve, salva, e roda quando quiser. Todo o trabalho deste curso vive em scripts.
+
+A regra prática: **se você vai precisar daquela linha de novo, ela pertence a um script**.
+
+## Projeto: a pasta que organiza tudo
+
+Um projeto do Positron/RStudio é uma pasta com um arquivo `.Rproj` dentro. Ao abrir o projeto (e não o arquivo solto), o R passa a considerar aquela pasta como o "lugar de onde tudo parte".
+
+Isso resolve o problema número um de quem começa: o famoso "não encontrei o arquivo". Se o projeto está aberto, `dados/brutos/dengue.csv` significa a mesma coisa no seu computador e no meu. Sem projeto, o caminho depende de onde cada um salvou o arquivo, e o código deixa de funcionar em outra máquina.
+
+```{.r}
+# No console, para saber onde o R está "pisando" neste momento
+getwd()
+```
+
+Se a resposta não for a pasta do projeto, o projeto não está aberto — e nenhum caminho relativo vai funcionar.
+
+::: {.box-dica2}
+## O erro mais comum de todos
+`cannot open file 'dados/...': No such file or directory` quase nunca significa que o arquivo não existe. Significa que o R está olhando para outra pasta. Confira com `getwd()` e abra o projeto pelo `.Rproj`.
+:::
+
+## Objetos: dar nome às coisas
+
+Um objeto é um nome que guarda um valor. O símbolo `<-` faz essa atribuição (o atalho no teclado é `Alt` + `-`).
+
+```{.r}
+# Guarda o número 92 no objeto "municipios"
+municipios <- 92
+
+# Usa o objeto em uma conta
+municipios * 2
+```
+
+```{.r}
+# Um vetor: vários valores no mesmo objeto
+meses <- c("jan", "fev", "mar")
+meses
+```
+
+```{.r}
+# Uma função: recebe algo, devolve algo
+mean(c(10, 20, 30))
+```
+
+Três coisas para guardar: `<-` atribui, `c()` junta valores, e uma função sempre tem parênteses — `mean()`, `sum()`, `read_csv()`.
+
+## O data frame: a planilha do R
+
+Quase tudo no curso é um **data frame**: uma tabela com linhas (observações) e colunas (variáveis). Cada linha do nosso painel é um município em um mês; cada coluna é uma variável (casos, focos, população).
+
+```{.r}
+#| message: false
+library(dplyr)
+library(readr)
+
+# Lê um arquivo que já está no projeto
+dengue <- readRDS(here::here("dados", "processados", "dengue_municipio_mes.rds"))
+
+# Quantas linhas e colunas?
+nrow(dengue)
+ncol(dengue)
+
+# As primeiras linhas
+head(dengue, 3)
+```
+
+`readRDS()` lê arquivos `.rds`, que é como o R guarda uma tabela sem perder os tipos das colunas. Para arquivos `.csv` (o formato que abre no Excel), usamos `read_csv()`.
+
+## Os seis verbos do dplyr
+
+Toda manipulação de dados deste curso se resume a seis ações. Vale memorizar os nomes:
+
+| Verbo | O que faz | Em português |
+|:---|:---|:---|
+| `filter()` | mantém linhas que satisfazem uma condição | filtrar |
+| `select()` | mantém colunas | escolher colunas |
+| `mutate()` | cria ou altera colunas | criar coluna |
+| `arrange()` | ordena as linhas | ordenar |
+| `group_by()` | separa por grupo | agrupar |
+| `summarise()` | resume cada grupo em uma linha | resumir |
+
+Eles se encaixam com o pipe `|>`, que se lê como "e então":
+
+```{.r}
+# Casos de dengue em Niterói (código 3303302) no ano de 2020
+dengue |>
+  filter(id_municipio == "3303302", ano == 2020) |>
+  summarise(total = sum(casos))
+```
+
+Lendo em voz alta: pegue `dengue`, **e então** filtre Niterói em 2020, **e então** some os casos. Cada linha faz uma coisa só, na ordem em que você pensa.
+
+### Filtrar
+
+```{.r}
+# Só os registros com mais de 500 casos em um mês
+dengue |>
+  filter(casos > 500) |>
+  head(3)
+```
+
+Note as aspas: texto vai entre aspas (`"3303302"`), número não (`2020`). Esse detalhe é a causa de metade dos erros de quem começa.
+
+### Criar coluna
+
+```{.r}
+# Uma coluna nova: casos por dia do mês (aproximado)
+dengue |>
+  mutate(casos_por_dia = casos / 30) |>
+  head(3)
+```
+
+### Agrupar e resumir
+
+É aqui que o curso realmente começa. Quer o total de casos por ano?
+
+```{.r}
+dengue |>
+  group_by(ano) |>
+  summarise(total = sum(casos))
+```
+
+Quer por município, no último ano da série?
+
+```{.r}
+dengue |>
+  filter(ano == 2023) |>
+  group_by(id_municipio) |>
+  summarise(total = sum(casos)) |>
+  arrange(desc(total)) |>
+  head(5)
+```
+
+`arrange(desc(total))` ordena do maior para o menor; `head(5)` mostra só as cinco primeiras linhas.
+
+::: {.box-dica}
+## A ordem importa
+`filter()` antes de `summarise()` filtra as linhas **antes** de resumir. `summarise()` antes de `filter()` não funciona como você espera, porque o resultado já não tem as colunas originais. Na dúvida, escreva o que você quer em português e traduza na mesma ordem.
+:::
+
+## Ler um arquivo que veio de fora
+
+Nem todo dado chega em `.rds`. Planilhas do Excel, CSV baixados de portais e exportações de sistemas são comuns. O caminho é sempre parecido:
+
+```{.r}
+#| eval: false
+library(readr)
+
+# CSV com separador vírgula e decimal ponto (padrão internacional)
+dados <- read_csv("dados/brutos/meu_arquivo.csv")
+
+# CSV brasileiro: separador ponto e vírgula e decimal vírgula
+dados <- read_csv2("dados/brutos/meu_arquivo.csv")
+```
+
+Depois de ler, sempre olhe o que chegou:
+
+```{.r}
+#| eval: false
+glimpse(dados)   # tipos das colunas e primeiras linhas
+```
+
+`glimpse()` é o primeiro comando depois de qualquer leitura. Ele mostra se o R entendeu a coluna como número ou como texto — e é aí que aparecem as surpresas (códigos de município lidos como número perdem o zero à esquerda, por exemplo).
+
+## Os cinco erros que travam todo mundo
+
+| Mensagem | O que realmente aconteceu | O que fazer |
+|:---|:---|:---|
+| `could not find function "..."` | O pacote não foi carregado | `library(pacote)` no início do script |
+| `object 'x' not found` | O objeto não existe ou tem outro nome | Confira maiúsculas, acentos e se a linha que o cria rodou antes |
+| `cannot open file` | O R está em outra pasta | Abra o projeto (`.Rproj`) e confira `getwd()` |
+| `unused argument` | Argumento com nome errado | Veja a ajuda da função: `?filter` |
+| `R session aborted` | O R travou (memória ou pacote) | Reabra, rode por partes, evite abrir arquivos gigantes de uma vez |
+
+Nenhum desses erros é sinal de que "você não leva jeito". São mensagens de navegação, não julgamentos.
+
+## Exercícios
+
+Use o objeto `dengue` já carregado neste capítulo.
+
+1. Quantos registros existem para o município de Campos dos Goytacazes (código `3301009`)?
+2. Qual foi o total de casos de dengue no estado em 2021?
+3. Crie uma coluna `casos_por_mil` supondo população de 100 mil habitantes e mostre as cinco maiores.
+4. Ordene os municípios pelo total de casos em 2020 e veja quais aparecem no topo. Faz sentido? (Pense em população antes de concluir qualquer coisa — é o assunto do capítulo 1.)
+
+::: {.box-dica3}
+## Para quem quer ir além
+O `dplyr` tem um irmão para dados com geometria (mapas): o `sf`, que trata cada linha como uma área. E um irmão para séries temporais: o `tsibble`. Os dois aparecem nos capítulos 11 e 10, respectivamente. Não são pré-requisitos para nada do que vem antes.
+:::
+
+## Resumo do capítulo
+
+- R é o motor; Positron e RStudio são o editor. Instale os dois, nessa ordem.
+- Trabalhe sempre dentro de um projeto (`.Rproj`): é o que faz os caminhos funcionarem em qualquer computador.
+- `<-` guarda, `c()` junta, `função()` executa.
+- Data frame é a planilha do R: linhas são observações, colunas são variáveis.
+- Seis verbos resolvem quase tudo: `filter`, `select`, `mutate`, `arrange`, `group_by`, `summarise`, encaixados com `|>`.
+- Depois de ler qualquer arquivo, rode `glimpse()` antes de qualquer análise.
+- Mensagem de erro é informação, não veredito.

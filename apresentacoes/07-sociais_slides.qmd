@@ -1,0 +1,193 @@
+---
+title: "População e indicadores sociais"
+subtitle: "Saúde e Ambiente no R — Módulo 7"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## Por que o social entra na conta
+
+<div style="font-size: 80%;">
+
+- Sem população não existe taxa: existe contagem.
+- Renda e PIB separam exposição de vulnerabilidade.
+- Municípios mais pobres têm menos saneamento, mais queima de lixo e menos diagnóstico.
+- O grupo social é o que impede explicar tudo pelo ambiente.
+- E é o denominador de toda a análise do curso.
+
+</div>
+
+## Quatro pacotes, um problema { .smaller }
+
+| Pacote | O que entrega | Nível | Facilidade |
+|:--|:--|:--|:--|
+| `sidrar` | Tabelas agregadas do IBGE | Município e UF | **A mais fácil** |
+| `censobr` | Microdado do Censo em Parquet | Setor (2010), sem município em 2022 | Média |
+| `PNADcIBGE` | Microdado trimestral da PNAD Contínua | UF e região | Difícil |
+| `PNSIBGE` | Microdado da Pesquisa Nacional de Saúde | UF e região | Difícil |
+
+## O teste que decide { .smaller }
+
+- Medimos tempo de download e volume em dados reais:
+
+| Pacote | Tempo | Volume | Nível |
+|:--|:--|:--|:--|
+| `sidrar` | 3,3 s | 5.571 linhas | município |
+| `censobr` 2010 | ~1 min | 20,6 mi linhas | setor |
+| `censobr` 2022 | ~1 min | 21,5 mi linhas | **sem município** |
+| `PNADcIBGE` | minutos | 197 MB/trimestre | UF |
+| `PNSIBGE` | 104 s | 279 mil linhas | UF |
+
+## O erro de usar o pacote "mais completo"
+
+<div style="font-size: 80%;">
+
+- Microdado da PNAD e da PNS exige **desenho amostral** (`survey`), com pesos e estratos.
+- Sem o desenho, a estimativa sai errada — e parece certa.
+- PNAD e PNS não descem ao município: não servem para o painel municipal.
+- O `censobr` de 2022 não traz código de município na versão pública.
+- Para município, o caminho curto e correto é o `sidrar`.
+
+</div>
+
+## sidrar: consultando por código de tabela
+
+```r
+library(sidrar)
+
+# População residente estimada, todos os municípios, 2021
+pop <- get_sidra(
+  x = 6579,
+  variable = 93,
+  period = "2021",
+  geo = "City"
+)
+```
+
+- Cada tabela do SIDRA tem um número e uma estrutura própria.
+- `geo = "City"` devolve todos os municípios do Brasil.
+- O resultado vem "largo" e com nomes longos: é preciso limpar.
+
+## As tabelas que o curso usa
+
+| Tabela | Conteúdo | Uso |
+|:--|:--|:--|
+| 6579 | População residente estimada | denominador anual |
+| 4714 | População do Censo 2022 | marco do Censo |
+| 10295 | Rendimento per capita | contexto socioeconômico |
+
+- Na 10295, as variáveis são 13431 (média) e 13534 (mediana).
+- É preciso filtrar sexo, cor e idade iguais a "Total".
+
+## Limpando o que o SIDRA devolve
+
+```r
+library(dplyr)
+library(janitor)
+
+pop_rj <- pop |>
+  clean_names() |>
+  mutate(id_municipio = as.character(municipio_codigo)) |>
+  filter(substr(id_municipio, 1, 2) == "33") |>
+  select(id_municipio, municipio, valor) |>
+  rename(populacao = valor)
+```
+
+- `clean_names()` resolve os nomes com maiúscula, acento e espaço.
+- O código do município precisa virar **texto** de 7 dígitos.
+- Filtrar por `substr(..., 1, 2)` é mais seguro que filtrar por nome do estado.
+
+## Média ou mediana?
+
+- A renda tem cauda longa: poucos municípios muito ricos puxam a média.
+- No Rio, a média per capita passa de R$ 1.700 e a mediana fica perto de R$ 1.310.
+- Para descrever o município "típico", use a mediana.
+- Para somar ao total do estado, use a média ponderada pela população.
+- Escolha e **declare** a escolha no método.
+
+## Juntando ao município
+
+```r
+painel <- painel |>
+  left_join(indicadores_sociais, by = "id_municipio")
+
+# Nenhum município pode ficar sem renda
+sum(is.na(painel$renda_mediana_percapita))
+```
+
+- O arquivo já preparado pelo projeto é `indicadores_sociais.rds`.
+- Ele tem 92 municípios, população 2022, renda média e mediana.
+- Junção por código, nunca por nome: acento e caixa quebram a junção.
+
+## censobr: quando o Censo é a fonte certa
+
+```r
+library(censobr)
+
+# População por município (Censo 2010)
+pop_2010 <- read_census_tract(
+  code_tract = "33", year = 2010, columns = c("code_muni", "pop")
+) |>
+  group_by(code_muni) |>
+  summarise(populacao = sum(pop, na.rm = TRUE))
+```
+
+- Em 2010 há `code_muni`: dá para agregar por município.
+- Em 2022 a versão pública não traz esse campo.
+- O Censo desce ao setor: é a fonte para análise intraurbana.
+
+## PNADcIBGE e PNSIBGE: só com desenho amostral
+
+```r
+library(PNADcIBGE)
+library(survey)
+
+# Um trimestre da PNAD Contínua, com o desenho preservado
+pnad <- get_pnadc(year = 2022, quarter = 4, vars = c("UF", "VD4019"))
+svymean(~VD4019, pnad, na.rm = TRUE)
+```
+
+- São pesquisas amostrais: cada pessoa representa muitas.
+- O objeto já vem como desenho (`svydesign`): use `svymean()`, não `mean()`.
+- O nível é UF e região, não município.
+
+## Três armadilhas que custam análise { .smaller }
+
+| Armadilha | Consequência | Antídoto |
+|:--|:--|:--|
+| Usar `mean()` em dado amostral | estimativa e erro-padrão errados | `svymean()` com o desenho |
+| População de 2010 em taxa de 2023 | taxa inflada onde cresceu | estimativa do ano do evento |
+| Juntar por nome do município | linhas perdidas em silêncio | código IBGE de 7 dígitos |
+
+## Para praticar
+
+<div style="font-size: 80%;">
+
+1. Baixe a população estimada do seu estado em 2023 com `get_sidra()`.
+2. Confira se o número de municípios bate com a malha do `geobr`.
+3. Baixe a renda mediana (tabela 10295, variável 13534) e compare média e mediana do seu estado.
+4. Junte ao painel e verifique se sobrou algum `NA`.
+
+</div>
+
+## Resumo
+
+- `sidrar` é o caminho mais fácil e o único que desce ao município em segundos.
+- `censobr` serve para o Censo e para o setor censitário, não para série municipal.
+- PNAD e PNS exigem desenho amostral e param na UF.
+- Código IBGE como texto e população do ano do evento são regras fixas.
+- Média ou mediana é decisão metodológica: escolha e declare.
+
+Próximo módulo: agregar cada fonte à chave município-mês.

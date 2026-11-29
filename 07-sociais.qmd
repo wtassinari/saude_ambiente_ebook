@@ -1,0 +1,251 @@
+## População e indicadores sociais: sidrar e censobr
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+- Explicar por que população e renda entram em um estudo de saúde ambiental;
+- Escolher entre `sidrar`, `censobr`, `PNADcIBGE` e `PNSIBGE` sabendo o que cada um entrega;
+- Baixar população e rendimento domiciliar por município com o `sidrar`;
+- Usar o `censobr` quando a fonte certa é o Censo;
+- Evitar as armadilhas de ano, unidade monetária e nível geográfico.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 7
+[Clique aqui para acessar a apresentação](apresentacoes/07-sociais_slides.html){target="_blank"}
+:::
+
+## Por que indicadores sociais entram na conta
+
+Um número de casos não diz muita coisa sozinho. Cem casos em Niterói e cem casos em Silva Jardim não são o mesmo problema: a população é diferente, a rede de diagnóstico é diferente, a renda é diferente.
+
+Os indicadores sociais entram em três papéis distintos, e vale saber qual é o seu caso:
+
+| Papel | Exemplo | O que fazer com ele |
+|:---|:---|:---|
+| **Denominador** | População residente | Divide os casos e produz uma taxa comparável |
+| **Confundidor** | Renda, saneamento | Controla na análise, porque afeta exposição e desfecho |
+| **Contexto** | IDH, escolaridade | Descreve o território; entra na discussão, não no modelo |
+
+Sem denominador não existe taxa; sem controle de renda, a associação entre fogo e doença pode estar medindo outra coisa (municípios mais pobres queimam mais e adoecem mais por motivos que não passam pelo fogo).
+
+## Quatro pacotes, um problema
+
+Existem quatro pacotes consolidados para dados sociais do IBGE. Eles não competem: entregam coisas diferentes, em níveis geográficos diferentes. Testamos os quatro com dados reais, no mesmo computador:
+
+| Pacote | O que entrega | Nível geográfico | Download | Dificuldade |
+|:---|:---|:---|:---|:---|
+| **`sidrar`** | Tabelas agregadas do SIDRA (população, renda, PIB, saneamento) | **município** | nenhum (consulta API, ~3 s) | baixa |
+| **`censobr`** | Microdados do Censo (2010 e 2022) em Parquet | setor censitário (2010) | ~1 GB por tabela, com cache | média |
+| **`PNADcIBGE`** | Microdados da PNAD Contínua trimestral | UF e regiões metropolitanas | ~200 MB por trimestre | alta |
+| **`PNSIBGE`** | Microdados da PNS (saúde) | UF e grandes regiões | ~100 MB por edição | alta |
+
+Para o nosso problema — município × mês — a resposta é clara: **`sidrar`**. Ele devolve a tabela já agregada no nível municipal, em segundos, sem baixar arquivo nenhum. O `censobr` entra quando precisamos de detalhe intraurbano (setor censitário) ou de variáveis que só o Censo tem. Os dois últimos exigem desenho amostral (`survey`) e não produzem estimativa municipal — ficam para quem vai trabalhar com microdados.
+
+::: {.box-dica2}
+## O erro de usar o pacote "mais completo"
+É tentador começar pelo `PNADcIBGE` porque "tem mais variáveis". Só que a PNAD Contínua não tem representatividade municipal: qualquer número por município seria inventado. Escolher o pacote é escolher o nível geográfico — e o nível geográfico é decidido pela pergunta, não pelo pacote.
+:::
+
+## sidrar: consultando o SIDRA por código de tabela
+
+O SIDRA é o banco de tabelas agregadas do IBGE. Cada tabela tem um número, e cada número tem variáveis e classificações. O `sidrar` monta a chamada da API a partir de uma "URL" no padrão do SIDRA.
+
+A estrutura é sempre a mesma:
+
+```
+/t/<tabela>/n<nível>/<locais>/v/<variáveis>/p/<período>
+```
+
+- `t/6579` — a tabela;
+- `n6` — nível municipal (6 = município; 3 = estado; 1 = Brasil);
+- `all` ou a lista de códigos — quais municípios;
+- `v/9324` — qual variável da tabela;
+- `p/2021` — qual ano.
+
+```{.r}
+#| message: false
+library(sidrar)
+library(dplyr)
+library(tidyr)
+library(readr)
+library(here)
+
+# População residente estimada, todos os municípios do Brasil, 2021
+pop_br <- get_sidra(api = "/t/6579/n6/all/v/9324/p/2021")
+
+# O que veio?
+names(pop_br)
+```
+
+A resposta vem "larga", com nomes de coluna compridos. Vale sempre olhar as primeiras linhas antes de seguir:
+
+```{.r}
+pop_br |>
+  select(`Município (Código)`, `Município`, Valor) |>
+  head(3)
+```
+
+### Só o que interessa: os municípios do Rio
+
+Baixar o Brasil inteiro é rápido, mas o curso trabalha com o Rio de Janeiro. Duas formas de recortar: pedir só os códigos desejados na chamada, ou filtrar depois. A primeira é mais eficiente; a segunda é mais fácil de ler.
+
+```{.r}
+# Os 92 municípios do Rio, a partir da lista que já está no projeto
+municipios <- read_csv(here("dados", "brutos", "municipios_rj.csv"),
+                       show_col_types = FALSE)
+
+codigos <- paste(sprintf("%07d", as.integer(municipios$id_municipio)),
+                 collapse = ",")
+
+pop_rj <- get_sidra(api = sprintf("/t/6579/n6/%s/v/9324/p/2021", codigos))
+
+pop_rj |>
+  select(id_municipio = `Município (Código)`,
+         municipio    = `Município`,
+         populacao    = Valor) |>
+  head(3)
+```
+
+Repare no `sprintf("%07d", ...)`: o código do IBGE tem **sete dígitos**, e municípios como Silva Jardim (`3305604`) não têm problema, mas vários começam com zero quando o código é lido como número. `sprintf` recoloca os zeros à esquerda. É a mesma armadilha discutida no capítulo 8.
+
+## Renda: uma tabela com classificação
+
+A tabela 10295 traz o rendimento domiciliar per capita do Censo 2022 — a variável mais útil para controlar desigualdade entre municípios. Ela tem duas variáveis de interesse:
+
+| Código | Variável | Unidade |
+|:---|:---|:---|
+| 13431 | Rendimento nominal **médio** mensal domiciliar per capita | R$ |
+| 13534 | Rendimento nominal **mediano** mensal domiciliar per capita | R$ |
+
+E três classificações (sexo, cor ou raça, grupo de idade). Para o indicador municipal, usamos a linha "Total" nas três — caso contrário, viriam dezenas de linhas por município.
+
+```{.r}
+renda_bruta <- get_sidra(
+  api = sprintf("/t/10295/n6/%s/v/13431,13534/p/2022", codigos)
+)
+
+renda <- renda_bruta |>
+  filter(Sexo == "Total",
+         `Cor ou raça` == "Total",
+         `Grupo de idade` == "Total") |>
+  transmute(
+    id_municipio = `Município (Código)`,
+    variavel     = ifelse(`Variável (Código)` == "13431", "media", "mediana"),
+    valor        = as.numeric(Valor)
+  ) |>
+  pivot_wider(names_from = variavel, values_from = valor)
+
+renda |> head(3)
+```
+
+`pivot_wider()` transforma duas linhas (média e mediana) em duas colunas. É o oposto de `pivot_longer()`, que usamos no capítulo 5 para agregar focos.
+
+::: {.box-dica}
+## Média ou mediana?
+A média é puxada por poucos domicílios muito ricos; a mediana descreve melhor o domicílio típico. Em municípios pequenos com muita desigualdade, as duas contam histórias diferentes. Use a mediana para descrever o "município típico" e a média quando precisar comparar com estudos que usam essa medida — e diga no método qual foi usada.
+:::
+
+## Juntando ao município
+
+Com população e renda em mãos, a junção é uma linha — desde que as chaves sejam do mesmo tipo.
+
+```{.r}
+indicadores <- municipios |>
+  transmute(id_municipio = sprintf("%07d", as.integer(id_municipio)),
+            municipio) |>
+  left_join(renda, by = "id_municipio") |>
+  arrange(municipio)
+
+# Nenhum município pode ficar sem renda
+sum(is.na(indicadores$media))
+```
+
+O resultado é uma tabela de 92 linhas, uma por município, pronta para entrar no painel. O script `R/04-indicadores-sociais.R` faz exatamente esse caminho e grava `dados/processados/indicadores_sociais.rds`.
+
+```{.r}
+# O arquivo já preparado pelo script do projeto
+sociais <- readRDS(here("dados", "processados", "indicadores_sociais.rds"))
+
+sociais |>
+  summarise(
+    `Renda média (R$)`   = round(mean(renda_media_percapita), 0),
+    `Renda mediana (R$)` = round(median(renda_mediana_percapita), 0),
+    `Maior média`        = municipio[which.max(renda_media_percapita)],
+    `Menor média`        = municipio[which.min(renda_media_percapita)]
+  )
+```
+
+A diferença entre o maior e o menor município é de mais de quatro vezes. Qualquer análise que ignore isso está comparando realidades que não são comparáveis.
+
+## censobr: quando o Censo é a fonte certa
+
+O `censobr` lê os microdados do Censo direto de um repositório em nuvem, sem passar pelo FTP do IBGE. A interface é a mais simples de todas: uma função por tema.
+
+```{.r}
+#| eval: false
+library(censobr)
+
+# População por município (Censo 2010)
+pop_2010 <- read_population(year = 2010, showProgress = FALSE)
+```
+
+Duas coisas importantes que descobrimos testando:
+
+1. **2010 tem `code_muni`** — dá para agregar por município e até por setor censitário. São ~20 milhões de linhas: funciona, mas pesa.
+2. **2022, na versão pública, não tem `code_muni`** — só região e estado. O IBGE libera o dado completo de 2022 sob acesso controlado, e o próprio pacote avisa isso. Ou seja: para 2022 municipal, use o `sidrar` (tabela 4714), não o `censobr`.
+
+```{.r}
+#| eval: false
+# Agregando o Censo 2010 por município
+pop_2010 |>
+  group_by(code_muni) |>
+  summarise(populacao = sum(V0001, na.rm = TRUE))
+```
+
+::: {.box-dica3}
+## Quando vale a pena usar o censobr
+Quando a pergunta é intraurbana: desigualdade entre bairros, saneamento por setor censitário, proximidade de fontes de poluição. Nesse caso o município é grosseiro demais, e o setor censitário é a unidade certa. Para o painel município-mês do curso, o `sidrar` resolve.
+:::
+
+## PNADcIBGE e PNSIBGE: microdados com desenho amostral
+
+Os dois baixam microdados de pesquisas amostrais. A PNAD Contínua traz renda, trabalho e domicílio a cada trimestre; a PNS traz saúde, acesso e uso de serviços a cada três anos.
+
+O que você precisa saber antes de tentar:
+
+- **Não produzem estimativa municipal.** O desenho garante representatividade para UF e algumas regiões metropolitanas.
+- **Exigem o pacote `survey`.** Cada linha tem um peso amostral; ignorar o peso produz estimativa errada, mesmo que o número "apareça".
+- **O download é grande.** Um trimestre da PNAD Contínua tem cerca de 200 MB comprimidos; a PNS, cerca de 100 MB.
+
+```{.r}
+#| eval: false
+library(PNADcIBGE)
+
+# Um trimestre da PNAD Contínua, com o desenho amostral preservado
+pnad <- get_pnadc(year = 2022, quarter = 4, vars = c("UF", "V2009", "VD4019"))
+
+# A estimativa de renda média por UF precisa do desenho
+svyby(~VD4019, ~UF, subset(pnad, V2009 >= 14), svymean, na.rm = TRUE)
+```
+
+Se o seu objetivo é o painel municipal deste curso, você não precisa destes pacotes. Se o objetivo é estudar desigualdade de renda entre estados ou acesso a serviços de saúde por região, eles são a fonte correta — e aí o capítulo 8 não se aplica, porque a unidade de análise mudou.
+
+## Três armadilhas que custam análise
+
+| Armadilha | O que acontece | Como evitar |
+|:---|:---|:---|
+| **Ano diferente** | População de 2021 com casos de 2023 | Use a população do ano do caso, ou interpole; registre a escolha |
+| **Unidade monetária** | Renda de 2010 comparada com 2022 sem deflacionar | Deflacione pelo IPCA ou trabalhe com ranking/percentil |
+| **Nível geográfico** | PNAD usada como se fosse municipal | Confira o nível antes de juntar; se não for município, não junte |
+
+O terceiro é o mais grave e o mais silencioso: a junção "funciona" (não dá erro), mas o número não significa o que você acha que significa.
+
+## Resumo do capítulo
+
+- Indicadores sociais entram como denominador (população), confundidor (renda, saneamento) ou contexto (IDH).
+- `sidrar` é a via mais simples para município: consulta a API e devolve tabela pronta em segundos.
+- `censobr` serve para detalhe do Censo (setor censitário, 2010); em 2022 a versão pública não traz código de município.
+- `PNADcIBGE` e `PNSIBGE` são para microdados com desenho amostral, com estimativa por UF — não por município.
+- Código IBGE é texto de sete dígitos: use `sprintf("%07d", ...)` para não perder zeros.
+- Sempre declare o ano da população e da renda usadas, e a unidade monetária.

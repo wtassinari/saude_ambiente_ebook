@@ -1,0 +1,137 @@
+---
+title: "Trabalho final"
+subtitle: "Saúde e Ambiente no R — Módulo 13"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## O que se espera
+
+<div style="font-size: 80%;">
+
+- Um relatório **reprodutível** em Quarto, com repositório Git.
+- Uma pergunta ecológica, com unidade de análise e período declarados.
+- Pelo menos **duas fontes** distintas, integradas por município e tempo.
+- Análise exploratória: série temporal e mapa temático.
+- Uma conclusão que respeite os limites do desenho.
+- Resultado nulo bem discutido vale mais que associação espetacular mal controlada.
+
+</div>
+
+## O produto e o peso { .smaller }
+
+| Item | Formato | Peso |
+|:--|:--|:--|
+| Relatório | Quarto em HTML (ou PDF), 8 a 12 páginas | 50% |
+| Código e dados | Repositório Git com coleta, integração e brutos | 20% |
+| Apresentação | 8 a 10 minutos, com slides | 20% |
+| Revisão crítica | Parecer de uma página sobre um colega | 10% |
+
+## Estrutura obrigatória do relatório
+
+<div style="font-size: 75%;">
+
+1. **Pergunta e desenho** — unidade, período, desenho ecológico.
+2. **Fontes** — sistema, período, variável, limitações.
+3. **Integração** — agregação, chaves, lacunas, dicionário.
+4. **Análise descritiva** — desfecho, exposição, confundidores.
+5. **Análise temporal** — série, decomposição ou tendência, sazonalidade.
+6. **Análise espacial** — mapa com classificação declarada e autocorrelação.
+7. **Associação** — modelo com especificação explícita e diagnóstico.
+8. **Discussão** — falácia ecológica, confundimento, MAUP, o que não se pode concluir.
+9. **Reprodutibilidade** — como executar do zero.
+
+</div>
+
+## Sugestões de tema
+
+| Tema | Desfecho | Exposição | Pacotes |
+|:--|:--|:--|:--|
+| Queimadas e internações respiratórias | SIH | BDQueimadas | `microdatasus` + `queimadasR` |
+| Dengue e variabilidade climática | SINAN | Chuva e temperatura | `microdatasus` + reanálise |
+| Desmatamento e malária na Amazônia | SINAN | PRODES | `microdatasus` + `datazoom.amazonia` |
+| Uso do solo e intoxicação por agrotóxico | SINAN | PAM/PPM | `microdatasus` + `datazoom.amazonia` |
+| Material particulado e mortalidade cardiovascular | SIM | Focos e FRP | `microdatasus` + `queimadasR` |
+| Renda, saneamento e diarreia infantil | SIH/SINASC | Renda e população | `microdatasus` + `sidrar` |
+| Fogo e baixo peso ao nascer | SINASC | BDQueimadas | `microdatasus` + `queimadasR` |
+
+- Cada tema pode ser recortado por estado, região de saúde ou município — desde que justificado.
+
+## Cronograma
+
+| Semana | Entrega parcial |
+|:--|:--|
+| 1 | Pergunta, desenho e fontes (1 página) |
+| 2 | Script de coleta funcionando, brutos salvos |
+| 3 | Painel integrado com dicionário |
+| 4 | Descritiva e série temporal |
+| 5 | Mapa temático e autocorrelação |
+| 6 | Modelo e diagnóstico |
+| 7 | Relatório completo para revisão do colega |
+| 8 | Versão final, apresentação e parecer |
+
+## Rubrica de avaliação { .smaller }
+
+| Critério | Bom | Excelente |
+|:--|:--|:--|
+| Pergunta e desenho | Clara e nomeada | Justificada, com limitações antecipadas |
+| Fontes | Duas, com período e limites | Três, com crítica de cobertura |
+| Integração | Chaves corretas e validação | Validação documentada e dicionário |
+| Temporal | Decomposição ou tendência | Também discute defasagem |
+| Espacial | Mapa com classificação | Mapa, autocorrelação e sensibilidade |
+| Associação | Modelo com confundidores | Com diagnóstico e sensibilidade |
+| Reprodutibilidade | Projeto com pastas | Projeto + Git + sessão registrada |
+
+## Checklist de reprodutibilidade
+
+```r
+# Registre a sessão ao final de cada execução
+sessionInfo()
+```
+
+- [ ] O projeto abre pelo `.Rproj` e usa caminhos relativos (`here::here()`).
+- [ ] Existe `00-coleta.R` que baixa ou copia os dados brutos.
+- [ ] Existe `01-integracao.R` que gera o painel a partir dos brutos.
+- [ ] Os intermediários podem ser apagados e regenerados.
+- [ ] O relatório renderiza sem erro em máquina limpa.
+- [ ] As versões dos pacotes estão registradas.
+- [ ] O README explica em cinco linhas como reproduzir.
+
+## Erros que custam mais nota
+
+| Erro | Como evitar |
+|:--|:--|
+| Confundir foco com incêndio | Reler o capítulo 5 antes de interpretar |
+| Usar contagem em vez de taxa no mapa | Dividir pelo denominador e informar a unidade |
+| Concluir causalidade | Formulação compatível com desenho ecológico |
+| Esconder resultado nulo | Reportar intervalo e discutir a ausência de associação |
+| "Ajustar até dar significativo" | Declarar o modelo principal antes de ver o resultado |
+| Entregar só o HTML | Entregar código, dados e instruções |
+
+## Sobre o uso de IA generativa
+
+- IA pode apoiar a escrita e a depuração de código.
+- O relatório deve **declarar** o uso.
+- O autor precisa explicar cada decisão metodológica.
+- Um texto que não sobrevive à pergunta "por que esse denominador?" não é reprodutível.
+
+## Resumo
+
+- O trabalho percorre todo o fluxo do curso, com pelo menos duas fontes integradas.
+- A estrutura do relatório segue a lógica da análise: pergunta, fontes, integração, descrição, tempo, espaço, associação, discussão.
+- A rubrica valoriza validação, sensibilidade e interpretação limitada.
+- Reprodutibilidade é critério de nota, não detalhe.
+
+Fim do curso: agora é com os seus dados.

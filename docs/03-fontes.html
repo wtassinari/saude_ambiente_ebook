@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt-BR" xml:lang="pt-BR"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Material do curso Saúde e Ambiente no R: acesso, manipulação, integração e análise exploratória de dados de saúde em nível ecológico e de dados ambientais, com os pacotes microdatasus, queimadasR, datazoom.amazonia, sidrar e censobr.">
+
+<title>3&nbsp; Fontes e pacotes: o mapa antes do código – Saúde e Ambiente no R</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 1em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./04-microdatasus.html" rel="next">
+<link href="./02-r-do-zero.html" rel="prev">
+<link href="./figuras/icone.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-aced932c6eb97d642153b8e218288f9f.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-aced932c6eb97d642153b8e218288f9f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-aced932c6eb97d642153b8e218288f9f.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-cbfbf880d63fd1673fb355ece9d1a498.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-98303b32275783db1c19d739a3328d59.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-cbfbf880d63fd1673fb355ece9d1a498.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+<script src="site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+<link href="site_libs/pagedtable-1.1/css/pagedtable.css" rel="stylesheet">
+<script src="site_libs/pagedtable-1.1/js/pagedtable.js"></script>
+
+
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Saúde e Ambiente no R</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Procurar"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Alternar de navegação" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-slides" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Slides</span>
+    </a>
+    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-menu-slides">    
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/01-por-que_slides.html">
+ <span class="dropdown-text">1. Por que integrar</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/02-r-do-zero_slides.html">
+ <span class="dropdown-text">2. O R do zero</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/03-fontes_slides.html">
+ <span class="dropdown-text">3. Fontes e pacotes</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/04-microdatasus_slides.html">
+ <span class="dropdown-text">4. microdatasus</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/05-queimadas_slides.html">
+ <span class="dropdown-text">5. queimadasR</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/06-amazonia_slides.html">
+ <span class="dropdown-text">6. datazoom.amazonia</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/07-sociais_slides.html">
+ <span class="dropdown-text">7. sidrar e censobr</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/08-agregar_slides.html">
+ <span class="dropdown-text">8. Agregar</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/09-painel_slides.html">
+ <span class="dropdown-text">9. O painel</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/10-series_slides.html">
+ <span class="dropdown-text">10. Séries temporais</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/11-mapas_slides.html">
+ <span class="dropdown-text">11. Mapas temáticos</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/12-caso_slides.html">
+ <span class="dropdown-text">12. Estudo de caso</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/13-trabalho_slides.html">
+ <span class="dropdown-text">13. Trabalho final</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/wtassinari/saude_ambiente_ebook"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+    <div class="dropdown">
+      <a href="" title="Share" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Share"><i class="bi bi-share"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item quarto-navbar-tools-item" href="https://twitter.com/intent/tweet?url=|url|">
+              <i class="bi bi-twitter pe-1"></i>
+            Twitter
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item quarto-navbar-tools-item" href="https://www.facebook.com/sharer/sharer.php?u=|url|">
+              <i class="bi bi-facebook pe-1"></i>
+            Facebook
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item quarto-navbar-tools-item" href="https://www.linkedin.com/sharing/share-offsite/?url=|url|">
+              <i class="bi bi-linkedin pe-1"></i>
+            LinkedIn
+            </a>
+          </li>
+      </ul>
+    </div>
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Alternar modo escuro"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-por-que.html">Parte I — Começando</a></li><li class="breadcrumb-item"><a href="./03-fontes.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Fontes e pacotes: o mapa antes do código</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bem-vindo</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte I — Começando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-por-que.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Saúde e ambiente: por que e como integrar dados</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-r-do-zero.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O R do zero: o mínimo para começar</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-fontes.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Fontes e pacotes: o mapa antes do código</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte II — Baixando os dados</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-microdatasus.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Óbitos e dengue com o microdatasus</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-queimadas.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Fogo: focos de queimada com o queimadasR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-amazonia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Amazônia: desmatamento e uso do solo com o datazoom.amazonia</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-sociais.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">População e indicadores sociais: sidrar e censobr</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte III — Integrando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-agregar.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Agregar: de cada fonte para município-mês</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-painel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">O painel: denominador, validação e documentação</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte IV — Explorando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-series.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Séries temporais: ritmo, tendência e defasagem</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-mapas.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Mapas temáticos: onde o problema se concentra</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-caso.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Estudo de caso: dengue, fogo e clima no Rio de Janeiro</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte V — Fechando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-trabalho.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Trabalho final</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-referencias.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Referências</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Neste Capítulo</h2>
+   
+  <ul>
+  <li><a href="#um-mapa-antes-do-código" id="toc-um-mapa-antes-do-código" class="nav-link active" data-scroll-target="#um-mapa-antes-do-código"><span class="header-section-number">3.1</span> Um mapa antes do código</a></li>
+  <li><a href="#as-fontes-uma-a-uma" id="toc-as-fontes-uma-a-uma" class="nav-link" data-scroll-target="#as-fontes-uma-a-uma"><span class="header-section-number">3.2</span> As fontes, uma a uma</a>
+  <ul class="collapse">
+  <li><a href="#datasus-os-eventos-de-saúde" id="toc-datasus-os-eventos-de-saúde" class="nav-link" data-scroll-target="#datasus-os-eventos-de-saúde"><span class="header-section-number">3.2.1</span> DATASUS: os eventos de saúde</a></li>
+  <li><a href="#inpe-fogo-e-desmatamento" id="toc-inpe-fogo-e-desmatamento" class="nav-link" data-scroll-target="#inpe-fogo-e-desmatamento"><span class="header-section-number">3.2.2</span> INPE: fogo e desmatamento</a></li>
+  <li><a href="#ibge-população-renda-e-território" id="toc-ibge-população-renda-e-território" class="nav-link" data-scroll-target="#ibge-população-renda-e-território"><span class="header-section-number">3.2.3</span> IBGE: população, renda e território</a></li>
+  <li><a href="#clima-por-que-não-há-um-módulo-próprio" id="toc-clima-por-que-não-há-um-módulo-próprio" class="nav-link" data-scroll-target="#clima-por-que-não-há-um-módulo-próprio"><span class="header-section-number">3.2.4</span> Clima: por que não há um módulo próprio</a></li>
+  <li><a href="#fontes-complementares" id="toc-fontes-complementares" class="nav-link" data-scroll-target="#fontes-complementares"><span class="header-section-number">3.2.5</span> Fontes complementares</a></li>
+  </ul></li>
+  <li><a href="#três-grupos-de-variáveis-uma-chave-de-integração" id="toc-três-grupos-de-variáveis-uma-chave-de-integração" class="nav-link" data-scroll-target="#três-grupos-de-variáveis-uma-chave-de-integração"><span class="header-section-number">3.3</span> Três grupos de variáveis, uma chave de integração</a>
+  <ul class="collapse">
+  <li><a href="#o-fluxograma-da-integração" id="toc-o-fluxograma-da-integração" class="nav-link" data-scroll-target="#o-fluxograma-da-integração"><span class="header-section-number">3.3.1</span> O fluxograma da integração</a></li>
+  </ul></li>
+  <li><a href="#o-que-cada-pacote-entrega-e-o-que-não-entrega" id="toc-o-que-cada-pacote-entrega-e-o-que-não-entrega" class="nav-link" data-scroll-target="#o-que-cada-pacote-entrega-e-o-que-não-entrega"><span class="header-section-number">3.4</span> O que cada pacote entrega e o que não entrega</a></li>
+  <li><a href="#a-pergunta-que-decide-o-pacote" id="toc-a-pergunta-que-decide-o-pacote" class="nav-link" data-scroll-target="#a-pergunta-que-decide-o-pacote"><span class="header-section-number">3.5</span> A pergunta que decide o pacote</a></li>
+  <li><a href="#instalando-e-verificando" id="toc-instalando-e-verificando" class="nav-link" data-scroll-target="#instalando-e-verificando"><span class="header-section-number">3.6</span> Instalando e verificando</a></li>
+  <li><a href="#quando-a-instalação-falha" id="toc-quando-a-instalação-falha" class="nav-link" data-scroll-target="#quando-a-instalação-falha"><span class="header-section-number">3.7</span> Quando a instalação falha</a></li>
+  <li><a href="#estrutura-do-projeto" id="toc-estrutura-do-projeto" class="nav-link" data-scroll-target="#estrutura-do-projeto"><span class="header-section-number">3.8</span> Estrutura do projeto</a></li>
+  <li><a href="#exercício-3.1" id="toc-exercício-3.1" class="nav-link" data-scroll-target="#exercício-3.1"><span class="header-section-number">3.9</span> Exercício 3.1</a></li>
+  <li><a href="#resumo-do-capítulo" id="toc-resumo-do-capítulo" class="nav-link" data-scroll-target="#resumo-do-capítulo"><span class="header-section-number">3.10</span> Resumo do capítulo</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-por-que.html">Parte I — Começando</a></li><li class="breadcrumb-item"><a href="./03-fontes.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Fontes e pacotes: o mapa antes do código</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Fontes e pacotes: o mapa antes do código</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Dica</span>Objetivos do capítulo
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Ao final deste capítulo, você deverá ser capaz de:</p>
+<ul>
+<li>Dizer quem produz cada base usada no curso — DATASUS, INPE e IBGE — e o que cada uma registra;</li>
+<li>Saber o que cada um dos quatro pacotes entrega e, principalmente, <strong>o que ele não entrega</strong>;</li>
+<li>Instalar e verificar os pacotes antes de começar a analisar;</li>
+<li>Organizar as pastas de um projeto de análise.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>Slides do Capítulo 3
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><a href="apresentacoes/03-fontes_slides.html" target="_blank">Clique aqui para acessar a apresentação</a></p>
+</div>
+</div>
+<section id="um-mapa-antes-do-código" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="um-mapa-antes-do-código"><span class="header-section-number">3.1</span> Um mapa antes do código</h2>
+<p>A frase mais útil deste curso é: <strong>o dado não nasce no pacote</strong>. O pacote é uma camada de conveniência sobre um servidor público, mantido por uma instituição, com regras próprias de publicação. Quem não conhece a fonte não consegue interpretar o dado — e, pior, não percebe quando o dado está incompleto.</p>
+<p>A Figura <a href="#fig-ecossistema" class="quarto-xref">Figura&nbsp;<span>3.1</span></a> mostra o caminho completo: quem publica, qual pacote acessa e em que formato a informação chega.</p>
+<div class="cell" data-layout-align="center">
+<div class="cell-output-display">
+<div id="fig-ecossistema" class="quarto-float quarto-figure quarto-figure-center anchored" data-fig-align="center" alt="Diagrama em três colunas: fontes (DATASUS, INPE, INPE e MapBiomas, IBGE), pacotes correspondentes e o formato de entrega de cada um.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ecossistema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="03-fontes_files/figure-html/fig-ecossistema-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:100.0%" alt="Diagrama em três colunas: fontes (DATASUS, INPE, INPE e MapBiomas, IBGE), pacotes correspondentes e o formato de entrega de cada um.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ecossistema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;3.1: As quatro fontes do curso, o pacote que acessa cada uma e o formato em que o dado chega.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="as-fontes-uma-a-uma" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="as-fontes-uma-a-uma"><span class="header-section-number">3.2</span> As fontes, uma a uma</h2>
+<section id="datasus-os-eventos-de-saúde" class="level3" data-number="3.2.1">
+<h3 data-number="3.2.1" class="anchored" data-anchor-id="datasus-os-eventos-de-saúde"><span class="header-section-number">3.2.1</span> DATASUS: os eventos de saúde</h3>
+<p>O Departamento de Informática do SUS publica microdados abertos desde a década de 1990. O que interessa aqui é o formato: <strong>um registro por evento</strong>. Um óbito, uma notificação, um nascimento, uma internação — cada linha é um caso, com data, município de residência e diagnóstico. Para virar número de município-mês, esse registro precisa ser contado, e contar é o assunto do capítulo 4.</p>
+<p>Quatro sistemas aparecem no curso: <strong>SIM</strong> (óbitos), <strong>SINAN</strong> (notificações, entre elas a dengue), <strong>SINASC</strong> (nascidos vivos) e <strong>SIH</strong> (internações pagas pelo SUS).</p>
+<div class="fonte-dados">
+<p><strong>Formato dos arquivos</strong></p>
+<p>Os microdados vêm em <code>.dbc</code>, um DBF comprimido que o R não lê nativamente. O <code>microdatasus</code> descomprime e lê internamente — é uma das razões para usar o pacote em vez de <code>read.csv()</code>.</p>
+</div>
+</section>
+<section id="inpe-fogo-e-desmatamento" class="level3" data-number="3.2.2">
+<h3 data-number="3.2.2" class="anchored" data-anchor-id="inpe-fogo-e-desmatamento"><span class="header-section-number">3.2.2</span> INPE: fogo e desmatamento</h3>
+<p>O INPE publica dois tipos de dado ambiental, com lógicas diferentes:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Produto</th>
+<th style="text-align: left;">O que registra</th>
+<th style="text-align: left;">Frequência</th>
+<th style="text-align: left;">Pacote do curso</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>BDQueimadas</strong></td>
+<td style="text-align: left;">Pixels de fogo detectados por satélite</td>
+<td style="text-align: left;">Passagem do satélite (várias por dia)</td>
+<td style="text-align: left;"><code>queimadasR</code> (cap. 5)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>PRODES</strong></td>
+<td style="text-align: left;">Desmatamento por corte raso, consolidado</td>
+<td style="text-align: left;">Anual, de agosto a julho</td>
+<td style="text-align: left;"><code>datazoom.amazonia</code> (cap. 6)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>DETER</strong></td>
+<td style="text-align: left;">Alertas de desmatamento e degradação</td>
+<td style="text-align: left;">Diária</td>
+<td style="text-align: left;"><code>datazoom.amazonia</code> (cap. 6)</td>
+</tr>
+</tbody>
+</table>
+<p>O BDQueimadas é o dado mais usado em saúde porque é o único com cobertura nacional e alta frequência. Ele traz, para cada detecção: coordenada, data, satélite, município, bioma e FRP (<em>Fire Radiative Power</em>, uma medida da intensidade do fogo).</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Aviso</span>Um foco não é um incêndio
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Um foco é um <strong>pixel</strong> que um algoritmo classificou como fogo, não um incêndio. Um mesmo incêndio grande pode gerar dezenas de focos; satélites diferentes no mesmo dia geram registros independentes. Contagens de focos medem <strong>detecções</strong>, e comparações entre anos dependem da constelação de satélites disponível em cada período. O capítulo 5 trata da deduplicação.</p>
+</div>
+</div>
+</section>
+<section id="ibge-população-renda-e-território" class="level3" data-number="3.2.3">
+<h3 data-number="3.2.3" class="anchored" data-anchor-id="ibge-população-renda-e-território"><span class="header-section-number">3.2.3</span> IBGE: população, renda e território</h3>
+<p>Sem o IBGE não existe denominador, e sem denominador não existe taxa. Três produtos aparecem todo o tempo:</p>
+<ul>
+<li><strong>Estimativas de população residente</strong>, por município e ano — o denominador padrão de qualquer taxa municipal;</li>
+<li><strong>Censo Demográfico</strong> (2010 e 2022) — estrutura por idade, renda, saneamento, até o setor censitário;</li>
+<li><strong>PIB municipal</strong> — contexto econômico, por município e ano.</li>
+</ul>
+<p>O acesso é pelo <code>sidrar</code>, que consulta as tabelas agregadas do IBGE e devolve o dado já no nível municipal, em segundos (capítulo 7). O <code>censobr</code> entra quando a pergunta é intraurbana e exige o setor censitário.</p>
+<p>A escolha do denominador não é neutra. Usar a população do Censo de 2010 para dividir internações de 2023 infla a taxa nos municípios que cresceram. O padrão do curso é a estimativa do ano do evento.</p>
+</section>
+<section id="clima-por-que-não-há-um-módulo-próprio" class="level3" data-number="3.2.4">
+<h3 data-number="3.2.4" class="anchored" data-anchor-id="clima-por-que-não-há-um-módulo-próprio"><span class="header-section-number">3.2.4</span> Clima: por que não há um módulo próprio</h3>
+<p>Temperatura e chuva entram no painel como <strong>colunas já prontas</strong>, vindas de reanálise meteorológica do NASA POWER e agregadas por município e mês. Não há download de clima no curso, e isso é uma decisão de desenho: a rede de estações meteorológicas é desigual no território, e obrigar o aluno a escolher a estação mais próxima, interpolar e justificar a distância consumiria um capítulo inteiro para produzir uma variável que a reanálise entrega pronta e com cobertura completa.</p>
+<div class="fonte-dados">
+<p><strong>O que é reanálise, e o que isso custa</strong></p>
+<p>Reanálise é um modelo meteorológico alimentado por observações: ele estima temperatura e chuva em uma grade regular (no caso do NASA POWER, células de cerca de 50 km), para todos os pontos e todos os dias, inclusive onde não há estação. As duas consequências práticas: (i) o valor é do <strong>centro da célula</strong>, não da sua estação de bairro; (ii) em relevo complexo, o modelo erra mais. Para análise municipal, o erro é aceitável e estável — mas o método precisa dizer que a variável é modelada, não medida.</p>
+</div>
+</section>
+<section id="fontes-complementares" class="level3" data-number="3.2.5">
+<h3 data-number="3.2.5" class="anchored" data-anchor-id="fontes-complementares"><span class="header-section-number">3.2.5</span> Fontes complementares</h3>
+<ul>
+<li><strong>InfoDengue</strong> (Fiocruz/FGV) — casos de dengue estimados e corrigidos para atraso de notificação, por município e semana epidemiológica <span class="citation" data-cites="codigo2020infodengue">(<a href="14-referencias.html#ref-codigo2020infodengue" role="doc-biblioref"><span class="nocase">Codeço et al.</span> 2020</a>)</span>;</li>
+<li><strong>SEEG</strong> — emissões de gases de efeito estufa por município e setor, acessíveis pelo <code>datazoom.amazonia</code>;</li>
+<li><strong>MapBiomas</strong> — uso e cobertura da terra, anual, também pelo <code>datazoom.amazonia</code>;</li>
+<li><strong><code>geobr</code></strong> — malhas municipais, estaduais e do país, usadas nos mapas do capítulo 11 <span class="citation" data-cites="pereira2026geobr">(<a href="14-referencias.html#ref-pereira2026geobr" role="doc-biblioref">Pereira &amp; Gonçalves 2026</a>)</span>.</li>
+</ul>
+</section>
+</section>
+<section id="três-grupos-de-variáveis-uma-chave-de-integração" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="três-grupos-de-variáveis-uma-chave-de-integração"><span class="header-section-number">3.3</span> Três grupos de variáveis, uma chave de integração</h2>
+<p>Antes de escolher pacote, é preciso organizar o que se quer medir. O curso trabalha com <strong>três grupos de variáveis</strong>, e cada um tem um papel diferente na análise:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Grupo</th>
+<th style="text-align: left;">Papel na análise</th>
+<th style="text-align: left;">O que entra</th>
+<th style="text-align: left;">De onde vem</th>
+<th style="text-align: left;">Onde se baixa</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Saúde</strong></td>
+<td style="text-align: left;">Desfecho</td>
+<td style="text-align: left;">Óbitos (SIM), notificações (SINAN), nascimentos (SINASC), internações (SIH)</td>
+<td style="text-align: left;">DATASUS</td>
+<td style="text-align: left;"><code>microdatasus</code> (cap. 4)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Ambientais — climáticas</strong></td>
+<td style="text-align: left;">Exposição e confundidor</td>
+<td style="text-align: left;">Temperatura e chuva</td>
+<td style="text-align: left;">Reanálise NASA POWER</td>
+<td style="text-align: left;">já no painel (cap. 9)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Ambientais — fogo e uso do solo</strong></td>
+<td style="text-align: left;">Exposição e contexto</td>
+<td style="text-align: left;">Focos e FRP; desmatamento, pastagem, emissões</td>
+<td style="text-align: left;">INPE, MapBiomas, SEEG</td>
+<td style="text-align: left;"><code>queimadasR</code> (cap. 5), <code>datazoom.amazonia</code> (cap. 6)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Socioeconômicas</strong></td>
+<td style="text-align: left;">Contexto e confundidor</td>
+<td style="text-align: left;">População, renda, PIB</td>
+<td style="text-align: left;">IBGE (SIDRA, Censo)</td>
+<td style="text-align: left;"><code>sidrar</code>, <code>censobr</code> (cap. 7)</td>
+</tr>
+</tbody>
+</table>
+<p>A divisão não é burocrática: ela corresponde a <strong>três perguntas diferentes</strong>. O grupo saúde mede o que aconteceu; o grupo ambiental mede a exposição que se suspeita ser causa; o grupo socioeconômico mede o que pode produzir a mesma associação por outro caminho — municípios mais pobres têm menos saneamento, mais queima de lixo e menos acesso ao diagnóstico. Sem o terceiro grupo, qualquer associação entre os dois primeiros é frágil.</p>
+<div id="fig-tres-grupos" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Ilustração com três colunas de cartões — saúde, ambientais (climáticas e uso do solo) e socioeconômicas — convergindo por setas para um painel integrado município-mês.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tres-grupos-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figuras/integracao_tres_grupos.png" class="img-fluid figure-img" alt="Ilustração com três colunas de cartões — saúde, ambientais (climáticas e uso do solo) e socioeconômicas — convergindo por setas para um painel integrado município-mês.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tres-grupos-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;3.2: Os três grupos de variáveis — saúde, ambientais (climáticas e uso do solo) e socioeconômicas — convergindo para um painel município × mês.
+</figcaption>
+</figure>
+</div>
+<p>A Figura <a href="#fig-tres-grupos" class="quarto-xref">Figura&nbsp;<span>3.2</span></a> mostra a arquitetura conceitual do curso. A integração <strong>não</strong> é empilhar arquivos: é construir uma tabela em que cada linha é um município em um mês e cada coluna é uma variável dos três grupos, com a mesma chave.</p>
+<section id="o-fluxograma-da-integração" class="level3" data-number="3.3.1">
+<h3 data-number="3.3.1" class="anchored" data-anchor-id="o-fluxograma-da-integração"><span class="header-section-number">3.3.1</span> O fluxograma da integração</h3>
+<div class="cell" data-layout-align="center">
+<div class="cell-output-display">
+<div id="fig-fluxo-integracao" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-fluxo-integracao-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-fluxo-integracao">flowchart LR
+  classDef saude fill:#e8f1f4,stroke:#1f4e5f,color:#12333d
+  classDef amb fill:#e9f7f2,stroke:#17a589,color:#0e5c4a
+  classDef soc fill:#fdf0e6,stroke:#d35400,color:#7a3000
+  classDef prod fill:#1f4e5f,stroke:#1f4e5f,color:#ffffff
+
+  subgraph G1["Saúde"]
+    S1["SIM: óbitos&lt;br/&gt;(microdatasus)"]:::saude
+    S2["SINAN: dengue&lt;br/&gt;(microdatasus)"]:::saude
+    S3["SINASC e SIH&lt;br/&gt;(microdatasus)"]:::saude
+  end
+
+  subgraph G2["Ambientais"]
+    C1["Fogo: focos e FRP&lt;br/&gt;(queimadasR)"]:::amb
+    U1["Desmatamento e uso do solo&lt;br/&gt;(datazoom.amazonia)"]:::amb
+    C2["Clima: t2m e chuva&lt;br/&gt;(NASA POWER, já no painel)"]:::amb
+  end
+
+  subgraph G3["Socioeconômicas"]
+    E1["População&lt;br/&gt;(sidrar)"]:::soc
+    E2["Renda e PIB&lt;br/&gt;(sidrar, datazoom.amazonia)"]:::soc
+  end
+
+  S1 &amp; S2 &amp; S3 --&gt; AG
+  C1 &amp; U1 &amp; C2 --&gt; AG
+  E1 &amp; E2 --&gt; AG
+  AG["Agregação&lt;br/&gt;município × mês&lt;br/&gt;(cap. 8)"]:::prod --&gt; DEN["Denominador&lt;br/&gt;e padronização"]:::prod
+  DEN --&gt; PAINEL["Painel integrado&lt;br/&gt;1 linha = município-mês&lt;br/&gt;(cap. 9)"]:::prod
+  PAINEL --&gt; A1["Séries temporais&lt;br/&gt;cap. 10"]:::prod
+  PAINEL --&gt; A2["Mapas temáticos&lt;br/&gt;cap. 11"]:::prod
+  PAINEL --&gt; A3["Estudo de caso&lt;br/&gt;cap. 12"]:::prod
+
+  style G1 fill:#f4f8fa,stroke:#1f4e5f,color:#1f4e5f
+  style G2 fill:#f2faf7,stroke:#17a589,color:#0e5c4a
+  style G3 fill:#fdf6f0,stroke:#d35400,color:#7a3000
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-fluxo-integracao-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;3.3: Do dado bruto ao painel: as quatro fontes, a agregação município-mês e os produtos de análise.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>As etapas do fluxo, em palavras:</p>
+<ol type="1">
+<li><strong>Coletar</strong> cada fonte no formato original — capítulos 4 a 7;</li>
+<li><strong>Padronizar as chaves</strong>: código IBGE de 7 dígitos no espaço, <code>ano_mes</code> no tempo;</li>
+<li><strong>Agregar</strong> cada fonte à unidade comum, com a métrica adequada (contagem, soma, média, máximo) — capítulo 8;</li>
+<li><strong>Unir</strong> por <code>left_join()</code> a partir da malha municipal, que é a espinha dorsal do painel;</li>
+<li><strong>Derivar indicadores</strong>: taxas por 100 mil habitantes, densidade de focos por área, defasagens e janelas móveis.</li>
+</ol>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Aviso</span>A ordem importa mais do que parece
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Agregar <strong>antes</strong> de unir evita o erro mais comum do processo: juntar microdados individuais a uma tabela municipal e produzir um produto cartesiano silencioso, em que cada óbito é multiplicado por cada mês do município. A regra do curso é reduzir cada fonte à chave comum primeiro, unir depois.</p>
+</div>
+</div>
+</section>
+</section>
+<section id="o-que-cada-pacote-entrega-e-o-que-não-entrega" class="level2" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="o-que-cada-pacote-entrega-e-o-que-não-entrega"><span class="header-section-number">3.4</span> O que cada pacote entrega e o que não entrega</h2>
+<p>Esta é a tabela que vale consultar antes de planejar qualquer análise. A segunda coluna é a mais importante.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Pacote</th>
+<th style="text-align: left;">Entrega</th>
+<th style="text-align: left;"><strong>Não</strong> entrega</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>microdatasus</code></strong></td>
+<td style="text-align: left;">Microdados do DATASUS (SIM, SINAN, SINASC, SIH, CNES) e funções <code>process_*()</code> que recodificam os campos</td>
+<td style="text-align: left;">Indicador pronto por município: agregar é trabalho seu. Não corrige subnotificação nem o atraso de notificação</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>queimadasR</code></strong></td>
+<td style="text-align: left;">Focos do BDQueimadas com data, coordenada, satélite, FRP e código do município, já deduplicados</td>
+<td style="text-align: left;">Área queimada, fumaça ou material particulado. Contagem de focos não é censo de incêndios</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>datazoom.amazonia</code></strong></td>
+<td style="text-align: left;">Desmatamento (PRODES, DETER), uso do solo (MapBiomas), emissões (SEEG), PIB municipal, produção agrícola</td>
+<td style="text-align: left;">Dado mensal: quase tudo é anual. O ano do PRODES vai de agosto a julho; o DETER é alerta, não área desmatada</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>sidrar</code></strong></td>
+<td style="text-align: left;">Tabelas agregadas do IBGE (população, renda, PIB, saneamento), por município, sem download</td>
+<td style="text-align: left;">Microdado por pessoa e série mensal. Cada tabela tem seu código: é preciso saber qual pedir</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>censobr</code></strong></td>
+<td style="text-align: left;">Microdados do Censo em Parquet, inclusive por setor censitário (2010)</td>
+<td style="text-align: left;">Em 2022, a versão pública não traz código de município; para município, use o <code>sidrar</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="a-pergunta-que-decide-o-pacote" class="level2 box-dica" data-number="3.5">
+<h2 data-number="3.5" class="anchored" data-anchor-id="a-pergunta-que-decide-o-pacote"><span class="header-section-number">3.5</span> A pergunta que decide o pacote</h2>
+<p>Antes de instalar qualquer coisa, responda: <strong>qual é a unidade da minha análise?</strong> Se é município × mês, o caminho é <code>microdatasus</code> para saúde, <code>queimadasR</code> para fogo, <code>datazoom.amazonia</code> para uso do solo e <code>sidrar</code> para denominador. Se a unidade é o setor censitário ou o dia, o pacote muda.</p>
+</section>
+<section id="instalando-e-verificando" class="level2" data-number="3.6">
+<h2 data-number="3.6" class="anchored" data-anchor-id="instalando-e-verificando"><span class="header-section-number">3.6</span> Instalando e verificando</h2>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Pacotes do curso, direto do CRAN</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"microdatasus"</span>, <span class="st">"datazoom.amazonia"</span>, <span class="st">"sidrar"</span>, <span class="st">"censobr"</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"tidyverse"</span>, <span class="st">"janitor"</span>, <span class="st">"sf"</span>, <span class="st">"geobr"</span>, <span class="st">"tmap"</span>, <span class="st">"spdep"</span>, <span class="st">"feasts"</span>, <span class="st">"Kendall"</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># O queimadasR vem do GitHub</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># install.packages("remotes")</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"wtassinari/queimadasR"</span>)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Depois de instalar, verifique o que está disponível. Um erro de versão do <code>sf</code> ou do GDAL consome horas; descobri-lo antes de começar, não.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>pacotes <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"microdatasus"</span>, <span class="st">"queimadasR"</span>, <span class="st">"datazoom.amazonia"</span>,</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>             <span class="st">"sidrar"</span>, <span class="st">"censobr"</span>, <span class="st">"sf"</span>, <span class="st">"geobr"</span>, <span class="st">"tmap"</span>, <span class="st">"spdep"</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Uma linha por pacote: versão instalada ou aviso de ausência</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(pacotes, <span class="cf">function</span>(p) {</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">requireNamespace</span>(p, <span class="at">quietly =</span> <span class="cn">TRUE</span>)) {</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as.character</span>(utils<span class="sc">::</span><span class="fu">packageVersion</span>(p))</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"NÃO INSTALADO"</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="quando-a-instalação-falha" class="level2 box-dica2" data-number="3.7">
+<h2 data-number="3.7" class="anchored" data-anchor-id="quando-a-instalação-falha"><span class="header-section-number">3.7</span> Quando a instalação falha</h2>
+<p>Os três tropeços mais comuns: (i) o R está desatualizado e o pacote exige versão mais nova — atualize o R antes de tentar de novo; (ii) falta o <code>remotes</code> para instalar do GitHub — rode <code>install.packages("remotes")</code>; (iii) o <code>sf</code> não compila porque falta a biblioteca GDAL no sistema — no Windows e no macOS isso vem pronto no binário, no Linux é preciso instalar <code>libgdal-dev</code>. Se a mensagem de erro citar <code>gdal</code>, é esse o caso.</p>
+</section>
+<section id="estrutura-do-projeto" class="level2" data-number="3.8">
+<h2 data-number="3.8" class="anchored" data-anchor-id="estrutura-do-projeto"><span class="header-section-number">3.8</span> Estrutura do projeto</h2>
+<p>O curso assume uma pasta de projeto com esta organização:</p>
+<pre><code>saude_ambiente_ebook/
+├── _quarto.yml               # configuração do livro
+├── index.qmd                 # página inicial
+├── 01-por-que.qmd ... 14-referencias.qmd
+├── apresentacoes/            # slides
+├── dados/
+│   ├── brutos/               # como veio do servidor, sem edição
+│   └── processados/          # agregado e integrado
+├── R/                        # scripts que geram dados/processados
+├── figuras/                  # imagens, capa, ícone
+├── references.bib            # bibliografia
+└── abnt.csl                  # estilo de citação</code></pre>
+<p>Quatro convenções evitam dor de cabeça:</p>
+<ul>
+<li><strong>prefixos numéricos</strong> nos scripts (<code>00-</code>, <code>01-</code>) para definir a ordem de execução;</li>
+<li><strong>nomes sem acento e sem espaço</strong> em arquivos e colunas: <code>obitos_sim_rj.csv</code>, nunca <code>óbitos SIM RJ.csv</code>;</li>
+<li><strong>um arquivo por etapa</strong>, nunca um script monolítico de 800 linhas;</li>
+<li><strong>data de extração registrada</strong> quando o dado é volátil — no nome do arquivo (<code>focos_rj_2026-11-28.rds</code>) ou em uma coluna <code>data_extracao</code> no dado processado.</li>
+</ul>
+</section>
+<section id="exercício-3.1" class="level2 box-dica2" data-number="3.9">
+<h2 data-number="3.9" class="anchored" data-anchor-id="exercício-3.1"><span class="header-section-number">3.9</span> Exercício 3.1</h2>
+<p>Para o município onde você trabalha, monte uma tabela de quatro linhas — saúde, fogo, uso do solo e população — com três colunas: quem produz, qual pacote do curso acessa e em que granularidade o dado sai. Se alguma linha ficar sem pacote, escreva como você resolveria (outro pacote, pedido por e-mail ao setor, dado da secretaria). Guarde a tabela: ela é o esqueleto do seu projeto final do capítulo 13.</p>
+</section>
+<section id="resumo-do-capítulo" class="level2" data-number="3.10">
+<h2 data-number="3.10" class="anchored" data-anchor-id="resumo-do-capítulo"><span class="header-section-number">3.10</span> Resumo do capítulo</h2>
+<ul>
+<li>Todo pacote é uma camada sobre uma fonte pública; conhecer a fonte é pré-requisito para interpretar o dado.</li>
+<li>O DATASUS entrega um registro por evento; o INPE entrega fogo (ponto, diário) e desmatamento (anual); o IBGE entrega denominador e contexto.</li>
+<li>Quatro pacotes cobrem o curso: <code>microdatasus</code> (saúde), <code>queimadasR</code> (fogo), <code>datazoom.amazonia</code> (uso do solo, PIB, emissões) e <code>sidrar</code> (população e renda), com o <code>censobr</code> como complemento.</li>
+<li>Temperatura e chuva não têm módulo de download: entram no painel como colunas de reanálise do NASA POWER.</li>
+<li>Saber o que o pacote <strong>não</strong> entrega evita prometer ao gestor uma análise que o dado não sustenta.</li>
+<li>Instale, verifique as versões e organize as pastas antes de escrever a primeira linha de análise.</li>
+</ul>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="1" role="list" style="display: none">
+<div id="ref-codigo2020infodengue" class="csl-entry" role="listitem">
+<span class="nocase">Codeço, Claudia T. &amp; others</span>. InfoDengue: a nowcasting system for the surveillance of dengue fever transmission. <em>Epidemiologia e Serviços de Saúde</em>, vol. 29, n. 4, p. e2020462, 2020.
+</div>
+<div id="ref-pereira2026geobr" class="csl-entry" role="listitem">
+Pereira, Rafael H. M. &amp; Gonçalves, Caio N. <em><a href="https://github.com/ipeaGIT/geobr">geobr: Download Official Spatial Data Sets of Brazil</a></em>. 2026.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/wtassinari\.github\.io\/saude_ambiente_ebook\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./02-r-do-zero.html" class="pagination-link" aria-label="O R do zero: o mínimo para começar">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O R do zero: o mínimo para começar</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./04-microdatasus.html" class="pagination-link" aria-label="Óbitos e dengue com o microdatasus">
+        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Óbitos e dengue com o microdatasus</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p><strong>Saúde e Ambiente no R</strong> — Prof.&nbsp;Wagner Tassinari (FIOCRUZ / UFRRJ)</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>Construído com <a href="https://quarto.org/">Quarto</a> · Licença <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

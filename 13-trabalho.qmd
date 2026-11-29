@@ -1,0 +1,116 @@
+## Trabalho final
+
+::: {.callout-tip}
+::: {.callout-note}
+## Slides do Capítulo 13
+[Clique aqui para acessar a apresentação](apresentacoes/13-trabalho_slides.html){target="_blank"}
+:::
+
+## O que se espera
+Um relatório reprodutível em Quarto (HTML), com repositório Git, que percorra o caminho completo do curso: escolha de uma pergunta ecológica, coleta de dados de pelo menos **duas** fontes distintas, integração por município e tempo, análise exploratória (série temporal e mapa) e uma conclusão que respeite os limites do desenho.
+:::
+
+## O produto
+
+| Item | Formato | Peso |
+|:---|:---|:---|
+| Relatório | Documento Quarto renderizado em HTML (ou PDF), 8 a 12 páginas | 50% |
+| Código e dados | Repositório Git com script de coleta, script de integração e dados brutos ou instruções de download | 20% |
+| Apresentação | 8 a 10 minutos, com slides | 20% |
+| Revisão crítica | Parecer de uma página sobre o trabalho de um colega | 10% |
+
+O relatório não precisa de resultados "positivos". Uma associação nula, bem estimada e bem discutida, vale mais que uma associação espetacular mal controlada.
+
+## Estrutura obrigatória do relatório
+
+1. **Pergunta e desenho** — qual é a pergunta, qual a unidade de análise, qual o período, qual o desenho ecológico (transversal, série temporal, painel).
+2. **Fontes** — cada base usada, com sistema de informação, período, variável e limitações conhecidas.
+3. **Integração** — como as fontes foram agregadas e unidas; chaves usadas; tratamento de lacunas; dicionário de variáveis.
+4. **Análise descritiva** — distribuição do desfecho, da exposição e dos confundidores; tabela e figuras.
+5. **Análise temporal** — série, decomposição ou tendência, e a discussão da sazonalidade.
+6. **Análise espacial** — pelo menos um mapa temático com classificação declarada e, se possível, uma medida de autocorrelação.
+7. **Associação** — modelo ou medida de associação, com especificação explícita e diagnóstico.
+8. **Discussão** — interpretação, comparação com a literatura, limitações (falácia ecológica, confundimento, MAUP) e o que não se pode concluir.
+9. **Reprodutibilidade** — como executar o projeto do zero.
+
+## Sugestões de tema
+
+| Tema | Desfecho | Exposição | Fontes |
+|:---|:---|:---|:---|
+| Queimadas e internações respiratórias | SIH (cap. 4) | BDQueimadas (cap. 5) | `microdatasus` + `queimadasR` |
+| Dengue e variabilidade climática | SINAN/InfoDengue (cap. 4) | Chuva e temperatura (colunas do painel) | `microdatasus` + reanálise |
+| Desmatamento e malária na Amazônia | SINAN (cap. 4) | PRODES (cap. 6) | `microdatasus` + `datazoom.amazonia` |
+| Uso do solo e intoxicação por agrotóxico | SINAN (cap. 4) | PAM/PPM (cap. 6) | `microdatasus` + `datazoom.amazonia` |
+| Material particulado e mortalidade cardiovascular | SIM (cap. 4) | Focos e FRP (cap. 5) | `microdatasus` + `queimadasR` |
+| Clima extremo e leptospirose | SINAN (cap. 4) | Precipitação (coluna do painel) | `microdatasus` + reanálise |
+| Renda, saneamento e diarreia infantil | SIH/SINASC (cap. 4) | Renda e população (cap. 7) | `microdatasus` + `sidrar` |
+| Fogo e baixo peso ao nascer | SINASC (cap. 4) | BDQueimadas (cap. 5) | `microdatasus` + `queimadasR` |
+| Cobertura vacinal e sarampo (contexto) | SI-PNI | PNADc/IBGE | DATASUS + IBGE |
+
+Cada tema pode ser recortado por estado, por região de saúde ou por município — desde que o recorte seja justificado.
+
+## Cronograma
+
+| Semana | Entrega parcial |
+|:---|:---|
+| 1 | Pergunta, desenho e fontes definidas (1 página) |
+| 2 | Script de coleta funcionando, dados brutos salvos |
+| 3 | Painel integrado com dicionário de variáveis |
+| 4 | Análise descritiva e série temporal |
+| 5 | Mapa temático e medida de autocorrelação |
+| 6 | Modelo e diagnóstico |
+| 7 | Relatório completo para revisão do colega |
+| 8 | Versão final, apresentação e parecer |
+
+## Rubrica de avaliação
+
+| Critério | Insuficiente | Bom | Excelente |
+|:---|:---|:---|:---|
+| Pergunta e desenho | Pergunta vaga, desenho não declarado | Pergunta clara, desenho nomeado | Pergunta clara, desenho justificado e limitações antecipadas |
+| Fontes | Uma fonte, sem discussão de qualidade | Duas fontes, com período e limitações | Três fontes, com avaliação crítica de cobertura e subnotificação |
+| Integração | Junções sem verificação | Chaves corretas e validação | Validação documentada e dicionário completo |
+| Análise temporal | Série plotada | Decomposição ou tendência | Decomposição, tendência e discussão de defasagem |
+| Análise espacial | Mapa sem legenda adequada | Mapa com classificação declarada | Mapa, autocorrelação e teste de sensibilidade |
+| Associação | Medida sem controle | Modelo com confundidores | Modelo com diagnóstico, sensibilidade e interpretação limitada |
+| Reprodutibilidade | Script solto | Projeto com pastas | Projeto + Git + sessão registrada + dados recuperáveis |
+
+## Checklist de reprodutibilidade
+
+```{r}
+#| echo: true
+#| eval: false
+# Registre a sessão ao final de cada execução
+sessionInfo()
+```
+
+- [ ] O projeto abre com duplo clique no `.Rproj` e todos os caminhos são relativos (`here::here()`);
+- [ ] Existe um script `00-coleta.R` que baixa ou copia os dados brutos;
+- [ ] Existe um script `01-integracao.R` que gera o painel a partir dos brutos;
+- [ ] Os arquivos intermediários podem ser apagados e regenerados;
+- [ ] O relatório renderiza sem erro em uma máquina limpa (ou em container);
+- [ ] As versões dos pacotes estão registradas (`renv.lock` ou `sessionInfo()`);
+- [ ] O README explica como reproduzir em cinco linhas;
+- [ ] Nenhum dado sensível ou credencial está no repositório.
+
+## Erros que custam mais nota
+
+| Erro | Como evitar |
+|:---|:---|
+| Confundir foco com incêndio | Reler o capítulo 5 antes de escrever a interpretação |
+| Usar contagem em vez de taxa no mapa | Sempre dividir pelo denominador e informar a unidade |
+| Concluir causalidade | Usar formulação compatível com desenho ecológico |
+| Esconder resultado nulo | Reportar o intervalo de confiança e discutir a ausência de associação |
+| "Ajustar até dar significativo" | Declarar o modelo principal antes de ver os resultados |
+| Entregar só o HTML | Entregar código, dados e instruções |
+
+::: {.callout-note}
+## Sobre o uso de IA generativa
+Ferramentas de IA podem apoiar a escrita e a depuração de código, mas o relatório deve declarar seu uso e o autor deve ser capaz de explicar cada decisão metodológica. Um texto que não sobrevive a uma pergunta simples sobre a escolha do denominador não é um trabalho reprodutível.
+:::
+
+## Resumo do capítulo
+
+- O trabalho final percorre todo o fluxo do curso, com pelo menos duas fontes integradas.
+- A estrutura do relatório segue a lógica da análise: pergunta, fontes, integração, descrição, tempo, espaço, associação, discussão.
+- A rubrica valoriza validação, sensibilidade e interpretação limitada — não resultados espetaculares.
+- Reprodutibilidade é critério de nota: projeto, scripts, dados recuperáveis e README.

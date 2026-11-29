@@ -1,0 +1,381 @@
+/* ============================================================
+   Saúde e Ambiente no R — Estilos do Ebook Quarto
+   Prof. Wagner Tassinari | FIOCRUZ / UFRRJ | 2026
+   ============================================================ */
+
+/*-- scss:defaults --*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+
+:root {
+  --primary-color: #1f4e5f;
+  --accent-color: #17a589;
+  --accent-dark: #0e7c66;
+  --fire-color: #d35400;
+  --warning-color: #c0392b;
+  --info-color: #2e86c1;
+  --light-bg: #f6f9fa;
+  --border-color: #dde4e7;
+  --text-muted: #6b7a80;
+  --code-bg: #f2f4f5;
+}
+
+/*-- scss:rules --*/
+
+body {
+  font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #2f3b40;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  color: var(--primary-color);
+  margin-top: 1.8em;
+  margin-bottom: 0.6em;
+}
+
+h1 {
+  font-size: 2em;
+  border-bottom: 3px solid var(--accent-color);
+  padding-bottom: 12px;
+  margin-bottom: 1em;
+}
+
+h2 {
+  font-size: 1.5em;
+  border-left: 4px solid var(--accent-color);
+  padding-left: 12px;
+}
+
+h3 {
+  font-size: 1.2em;
+  color: #2b5f72;
+}
+
+a {
+  color: var(--accent-dark);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-color);
+  text-decoration: underline;
+}
+
+/* Tabelas */
+table {
+  width: 100%;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+table th {
+  background-color: var(--primary-color);
+  color: white;
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 600;
+}
+
+table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: top;
+}
+
+table tr:nth-child(even) {
+  background-color: var(--light-bg);
+}
+
+table tr:hover {
+  background-color: #e6f5f1;
+}
+
+/* Código */
+code {
+  font-family: 'Fira Code', 'Courier New', monospace;
+  font-size: 0.86em;
+  background-color: var(--code-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #b03a2e;
+}
+
+pre code {
+  color: inherit;
+  background: none;
+  padding: 0;
+}
+
+pre {
+  border-left: 3px solid var(--accent-color);
+}
+
+/* Callouts */
+.callout {
+  border-radius: 6px;
+  margin: 1.5em 0;
+}
+
+/* Caixas didáticas (compatíveis com o material de Estatística Espacial) */
+.box-dica {
+  background-color: #e8f8f5;
+  border-left: 4px solid var(--accent-color);
+  padding: 15px 20px;
+  margin: 1.5em 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.box-dica2 {
+  background-color: #eaf3fb;
+  border-left: 4px solid var(--info-color);
+  padding: 15px 20px;
+  margin: 1.5em 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.box-dica3 {
+  background-color: #fef9e7;
+  border-left: 4px solid #f39c12;
+  padding: 15px 20px;
+  margin: 1.5em 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.box-dica11 {
+  background-color: #e8f5e9;
+  border-left: 5px solid #4caf50;
+  padding: 15px;
+  margin: 1em 0;
+  border-radius: 6px;
+  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+}
+
+.box-dica12 {
+  background-color: #fff8e1;
+  border-left: 5px solid #ffb300;
+  padding: 15px;
+  margin: 1em 0;
+  border-radius: 6px;
+  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+}
+
+.box-dica13 {
+  background-color: #fce4ec;
+  border-left: 5px solid #ec407a;
+  padding: 15px;
+  margin: 1em 0;
+  border-radius: 6px;
+  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+}
+
+.box-dica14 {
+  background-color: #f4f6f7;
+  border-left: 5px solid #757575;
+  padding: 15px;
+  margin: 1em 0;
+  border-radius: 6px;
+  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+}
+
+/* Caixa de "Fonte de dados" — usada nos módulos */
+.fonte-dados {
+  background-color: #eef6f9;
+  border: 1px solid #cfe3ea;
+  border-left: 5px solid var(--primary-color);
+  border-radius: 0 6px 6px 0;
+  padding: 14px 18px;
+  margin: 1.4em 0;
+  font-size: 0.95em;
+}
+
+.fonte-dados strong:first-child {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  font-size: .78em;
+  color: var(--primary-color);
+  margin-bottom: .35em;
+}
+
+/* Cartões de módulo */
+.modulo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 1.6em 0;
+}
+
+.modulo-card {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--accent-color);
+  border-radius: 8px;
+  padding: 14px 16px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.05);
+}
+
+.modulo-card h4 {
+  margin: 0 0 .3em 0;
+  font-size: 1em;
+  color: var(--primary-color);
+}
+
+.modulo-card p {
+  margin: 0;
+  font-size: .88em;
+  color: #4b5a61;
+  line-height: 1.5;
+}
+
+/* Etiqueta de pacote */
+.pacote {
+  display: inline-block;
+  background-color: var(--primary-color);
+  color: #fff;
+  font-family: 'Fira Code', monospace;
+  font-size: .8em;
+  padding: 2px 9px;
+  border-radius: 12px;
+  margin-right: 4px;
+}
+
+.pacote.fire {
+  background-color: var(--fire-color);
+}
+
+/* Figuras */
+figure {
+  text-align: center;
+  margin: 2em auto;
+}
+
+figure img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+}
+
+figcaption {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  margin-top: 8px;
+  font-style: italic;
+}
+
+.fonte {
+  display: block;
+  font-size: 0.78em;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: -0.6em;
+  margin-bottom: 1.6em;
+}
+
+/* Capa do livro */
+.book-cover {
+  text-align: center;
+  margin: 2em 0;
+}
+
+.book-cover img {
+  max-width: 55%;
+  height: auto;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  border-radius: 6px;
+}
+
+/* Equações */
+.math {
+  overflow-x: auto;
+}
+
+.sidebar-navigation {
+  font-size: 0.92em;
+}
+
+.navbar-brand {
+  font-weight: 700;
+  font-size: 1.05em;
+}
+
+.nav-footer {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-color);
+  padding-top: 1em;
+}
+
+strong {
+  color: var(--primary-color);
+}
+
+blockquote {
+  border-left: 4px solid var(--accent-color);
+  padding: 10px 20px;
+  background-color: var(--light-bg);
+  margin: 1.5em 0;
+  border-radius: 0 4px 4px 0;
+  font-style: italic;
+}
+
+.aplicacao-badge {
+  display: inline-block;
+  background-color: var(--accent-color);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8em;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+/* Linha do tempo / fluxo */
+.fluxo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 1.5em 0;
+  font-size: .9em;
+}
+
+.fluxo span.etapa {
+  background: var(--primary-color);
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: 4px;
+}
+
+.fluxo span.seta {
+  color: var(--accent-color);
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  body { font-size: 15px; }
+  .book-cover img { max-width: 85%; }
+  h1 { font-size: 1.6em; }
+}
+
+/* Capa do ebook na pagina inicial (imagem definida em cover-image) */
+.quarto-cover-image {
+  float: none !important;
+  display: block;
+  max-width: 86%;
+  margin: 1.5rem auto 2rem auto;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}

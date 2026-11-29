@@ -1,0 +1,181 @@
+---
+title: "O painel: denominador, validação e documentação"
+subtitle: "Saúde e Ambiente no R — Módulo 9"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## Do arquivo integrado ao painel analisável
+
+<div style="font-size: 80%;">
+
+- O painel tem 9.936 linhas: 92 municípios × 108 meses.
+- Integrar não basta: falta denominador, validação e documentação.
+- Sem denominador não há taxa; sem taxa não há comparação.
+- Sem validação, o erro entra na análise com aparência de dado.
+- Sem dicionário, seis meses depois ninguém sabe a unidade de `precip`.
+
+</div>
+
+## Denominador: população mensal a partir de estimativa anual { .smaller }
+
+| Opção | Como | Quando usar |
+|:--|:--|:--|
+| População do ano do evento | Repetir o valor anual nos 12 meses | **Padrão do curso** |
+| Interpolação linear | Distribuir a diferença entre anos | Crescimento rápido |
+| População média do período | Um único denominador | Comparações grosseiras |
+
+- A população do IBGE é anual, com referência em 1º de julho.
+- O painel repete o valor do ano nos 12 meses — e isso vai escrito no método.
+
+## As taxas saem de uma conta simples
+
+```r
+painel <- painel |>
+  mutate(
+    casos           = coalesce(casos, 0),
+    n_focos         = coalesce(n_focos, 0),
+    dias_com_foco   = coalesce(dias_com_foco, 0),
+    inc_dengue_100k = 1e5 * casos / populacao,
+    focos_100k      = 1e5 * n_focos / populacao,
+    pib_per_capita  = 1000 * pib_mil_reais / populacao
+  )
+```
+
+- `1e5` é 100 mil: a unidade usada em saúde pública.
+- `coalesce(x, 0)` transforma ausência em zero — só quando faz sentido.
+
+## Conferindo a regra do denominador
+
+```r
+# Quantas vezes a população muda dentro do mesmo município-ano?
+painel |>
+  summarise(n = n_distinct(populacao), .by = c(id_municipio, ano)) |>
+  filter(n > 1) |>
+  nrow()
+```
+
+- Zero linhas: o valor anual foi repetido nos 12 meses.
+- Resultado diferente de zero indica junção duplicada.
+- É um teste de uma linha que encontra erro grave.
+
+## O denominador errado não dá erro
+
+- População de 2010 dividindo casos de 2023: taxa inflada onde a população cresceu.
+- População de 2022 em toda a série: incidência subestimada no fim do período.
+- O R não avisa; o resultado sai publicável e falso.
+- Escreva no método: qual população, de que ano, de que fonte.
+
+## Seis verificações antes de analisar { .smaller }
+
+| Verificação | Esperado |
+|:--|:--|
+| Linhas = municípios × meses | 9.936 = 92 × 108 |
+| Chave `(município, mês)` única | 0 duplicatas |
+| Meses sem clima | 0 |
+| Meses sem população | 0 |
+| Casos negativos | 0 |
+| Meses sem PIB | só 2022–2023 |
+
+## Estrutura quebrada e fonte ausente não são a mesma coisa
+
+- **FALHA:** estrutura errada — linha duplicada, chave repetida, valor impossível.
+- **ATENÇÃO:** lacuna de fonte — clima faltando, PIB ainda não publicado.
+- A primeira invalida a análise; a segunda se documenta e se contorna.
+- Separar as duas evita descartar dado bom por causa de lacuna esperada.
+
+## Completude: o mapa que mostra onde falta
+
+- Uma figura de completude por variável e por ano mostra o padrão das lacunas.
+- O PIB aparece claro em 2022 e 2023: o IBGE ainda não havia publicado.
+- Lacuna concentrada no fim da série é publicação; espalhada é coleta.
+- A figura vale mais que a tabela: o padrão fica visível.
+
+## Lacuna de publicação e lacuna de coleta
+
+| Tipo | O que é | O que fazer |
+|:--|:--|:--|
+| Publicação | A fonte não divulgou o ano | Registrar e limitar o período |
+| Coleta | O dado existe e o pipeline não trouxe | Buscar de novo, interpolar, excluir com justificativa |
+
+- "Dados indisponíveis para 2023" e "falha na coleta de 2023" são parágrafos diferentes no artigo.
+- Só a segunda é responsabilidade de quem montou o painel.
+- Guardar `fonte_ausencia` (`coleta` ou `publicacao`) economiza explicação.
+
+## Padronização por idade: quando a taxa bruta engana
+
+- Município com população idosa tem mais óbitos por qualquer causa.
+- A taxa bruta confunde estrutura etária com risco.
+- O método direto aplica taxas específicas a uma população-padrão.
+- Resultado: a taxa que o município teria com a estrutura do estado ou do Brasil.
+- Padronizar não elimina confundimento; remove a parte atribuível à idade.
+
+## Padronização em código { .smaller }
+
+```r
+sim |>
+  count(id_municipio, faixa) |>
+  left_join(pop_faixa, by = c("id_municipio", "faixa")) |>
+  mutate(taxa = 1e5 * n / populacao_faixa,
+         peso = padrao[as.character(faixa)],
+         taxa_pad = taxa * peso) |>
+  summarise(padronizada = sum(taxa_pad), .by = id_municipio)
+```
+
+- `padrao` são os pesos da população-padrão (Censo 2010, por exemplo).
+- Para dengue e focos, a idade pesa menos; ainda assim, declare bruta ou padronizada.
+
+## Documentando o painel
+
+| Variável | Descrição | Unidade | Agregação |
+|:--|:--|:--|:--|
+| `precip` | Precipitação acumulada | mm/mês | soma |
+| `t2m` | Temperatura média | °C | média mensal |
+| `dias_com_foco` | Dias distintos com foco | dias | contagem distinta |
+| `inc_dengue_100k` | Incidência de dengue | casos/100 mil | casos ÷ população |
+
+- Sem unidade, `precip` pode ser mm/dia ou mm/mês — e isso muda a conclusão.
+- O dicionário acompanha o arquivo, não a memória de quem montou.
+
+## Fechando o painel
+
+```r
+saveRDS(painel, here("dados", "processados", "painel_validado.rds"))
+readr::write_csv(painel, here("dados", "processados", "painel_validado.csv"))
+```
+
+- Salve em `.rds` para o R e `.csv` para quem não usa R.
+- Um `.txt` curto junto do arquivo: fontes, regra do denominador, lacunas.
+- Quem receber o painel precisa entender o que tem em mãos sem perguntar.
+
+## Para praticar
+
+<div style="font-size: 80%;">
+
+1. Calcule a incidência com dois denominadores (população do ano e média do período) e compare o ranking dos dez municípios com maior incidência. A ordem muda?
+2. Escolha uma variável com lacuna e escreva o parágrafo de método que a descreve, dizendo se a ausência é de coleta ou de publicação.
+3. Implemente a coluna `fonte_ausencia` para essa variável.
+
+</div>
+
+## Resumo
+
+- Toda contagem precisa de denominador; sem ele não existe taxa.
+- A população do IBGE é anual: o painel repete o valor do ano e registra essa regra.
+- Seis verificações baratas dizem se o painel pode entrar em análise.
+- Lacuna de publicação e de coleta exigem tratamentos diferentes.
+- O dicionário de variáveis não é formalidade: é o que torna o painel reutilizável.
+
+Próximo módulo: análise exploratória de séries temporais.

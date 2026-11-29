@@ -1,0 +1,175 @@
+---
+title: "Amazônia: desmatamento, fogo e produção"
+subtitle: "Saúde e Ambiente no R — Módulo 6"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## Por que um módulo para a Amazônia
+
+- O fogo é frequentemente ligado ao desmatamento e ao manejo agrícola.
+- Um município pode registrar dezenas de milhares de focos.
+- Limites, assentamentos e terras indígenas complicam a base territorial.
+- Julho a novembro concentra a maior parte das detecções.
+
+## Objetivos da aula
+
+<div style="font-size: 80%;">
+
+- Escolher a função adequada do `datazoom.amazonia`.
+- Distinguir dados raster e tabulares.
+- Interpretar corretamente o ano PRODES.
+- Não confundir alertas DETER com desmatamento confirmado.
+- Construir séries municipais de focos.
+
+</div>
+
+## O que o pacote reúne { .smaller }
+
+| Função | Fonte | Tipo |
+|:---|:---|:---|
+| `load_prodes()` | INPE — PRODES | Raster/polígonos |
+| `load_deter()` | INPE — DETER | Alertas diários |
+| `load_mapbiomas()` | MapBiomas | Raster anual |
+| `load_seeg()` | SEEG | Tabular por município |
+| `load_pam()` | IBGE — PAM | Tabular por cultura |
+| `load_pibmunic()` | IBGE | Tabular por município |
+
+## Raster e tabular: lógicas diferentes
+
+- **Raster:** pixels ou polígonos; exige extração por município.
+- Projeção, resolução e pixels de borda afetam o resultado.
+- **Tabular:** município e ano já vêm agregados.
+- A integração ocorre por chaves, como em outras tabelas.
+
+## Duas fontes, dois fluxos
+
+```r
+library(datazoom.amazonia)
+
+prodes <- load_prodes(
+  dataset = "deforestation", time_period = 2022
+)
+seeg <- load_seeg()
+pop <- load_population()
+```
+
+- Primeiro defina a pergunta e a unidade de análise.
+- Depois escolha o tipo de dado e o fluxo de processamento.
+
+## O ano PRODES não é ano civil
+
+- PRODES 2022 cobre agosto de 2021 a julho de 2022.
+- Juntar diretamente a saúde de janeiro a dezembro cria sobreposição parcial.
+- Em séries temporais, o desalinhamento pode gerar defasagens artificiais.
+- Alinhe calendários ou desloque explicitamente o ano PRODES.
+
+## DETER é alerta, não área desmatada
+
+<div style="font-size: 80%;">
+
+- Foi desenhado para fiscalização e rapidez.
+- Pode ter falsos positivos por nuvem, fogo ou variação sazonal.
+- Pequenas áreas podem não ser detectadas.
+- Sua magnitude não é comparável à do PRODES.
+
+</div>
+
+**Uso adequado:** tendência e pressão antrópica.  
+**Uso inadequado:** estimar área anual confirmada.
+
+## Focos na Amazônia: série municipal
+
+```r
+focos_am <- readr::read_csv("focos_amazonia_mes.csv") |>
+  dplyr::mutate(
+    ano = lubridate::year(lubridate::ym(ano_mes)),
+    n_focos = as.numeric(n_focos)
+  )
+
+focos_ano <- focos_am |>
+  dplyr::summarise(n_focos = sum(n_focos),
+                   .by = c(municipio, ano))
+```
+
+- Compare São Félix do Xingu, Novo Progresso e Alta Floresta.
+- Padronize área ou população quando a pergunta exigir comparação.
+
+## O padrão dominante é sazonal
+
+- Julho a novembro concentra quase todas as detecções.
+- Anos de seca extrema, como 2020, 2023 e 2024, apresentam picos.
+- O tamanho do território também influencia a contagem.
+- Correlação bruta pode misturar fogo, clima e estação do ano.
+
+## Do raster ao município
+
+```r
+r <- terra::rast("prodes_2022.tif")
+malha <- geobr::read_municipality(code_muni = "AM") |>
+  sf::st_transform(terra::crs(r))
+areas <- terra::extract(r, terra::vect(malha),
+                        fun = sum, na.rm = TRUE)
+malha$desmate_km2 <- areas[, 2] * prod(terra::res(r)) / 1e6
+```
+
+- Use projeção métrica para calcular área.
+- `extract()` soma pixels; converta resolução para km².
+- Municípios pequenos podem resultar em `NA` quando não há pixel inteiro.
+
+## Uso do solo: estrutura e estado
+
+<div style="font-size: 80%;">
+
+| Rota | Vantagem | Limitação |
+|:---|:---|:---|
+| Raster: MapBiomas/PRODES | Detalhe espacial | Extração e decisões de borda |
+| Tabular: PAM/PPM | Integração municipal auditável | Cobertura declarada e parcial |
+
+</div>
+
+- Clima e fogo descrevem o estado do ambiente.
+- Uso do solo condiciona esse estado e muda mais lentamente.
+- Pastagem não é medida diretamente pela PAM; rebanho é apenas proxy.
+
+## Integração com saúde
+
+```r
+painel_am <- focos_am |>
+  dplyr::summarise(focos_ano = sum(n_focos),
+                   .by = c(id_municipio, ano)) |>
+  dplyr::left_join(pop, by = c("id_municipio", "ano")) |>
+  dplyr::mutate(focos_por_100mil = 1e5 * focos_ano / populacao)
+```
+
+- A escala temporal representa uma hipótese biológica.
+- Teste mês contemporâneo, defasagem ou média móvel.
+- Registre fonte, calendário e unidade de exposição.
+
+## Para praticar
+
+1. Monte a série mensal de focos de um município e compare os três meses de maior fogo com a precipitação.
+2. Explique por que o DETER não deve estimar desmatamento anual.
+3. Compare área agrícola, bovinos/km² e focos por 1.000 km² como indicadores distintos.
+
+## Resumo
+
+- O `datazoom.amazonia` reúne fontes ambientais e socioeconômicas em uma interface.
+- Raster exige extração espacial; tabular integra-se por chave.
+- O ano PRODES segue agosto–julho e precisa ser alinhado.
+- DETER indica pressão e tendência, não área confirmada.
+- Sazonalidade e uso do solo devem entrar na interpretação dos focos.
+
+Próximo módulo: população e indicadores sociais com o `sidrar`.

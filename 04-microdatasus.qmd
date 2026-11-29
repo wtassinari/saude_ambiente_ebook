@@ -1,0 +1,268 @@
+## Óbitos e dengue com o microdatasus
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+
+- Entender como o DATASUS organiza seus arquivos: por sistema, por UF e por mês de competência;
+- Baixar óbitos do SIM e notificações de dengue do SINAN com `fetch_datasus()`;
+- Aplicar as funções `process_*()` e saber o que elas mudam no dado;
+- Contar os eventos por município e mês, que é o passo que cria o dado ecológico;
+- Reconhecer as limitações de cada sistema antes de interpretar o número.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 4
+[Clique aqui para acessar a apresentação](apresentacoes/04-microdatasus_slides.html){target="_blank"}
+:::
+
+## A fonte: como o DATASUS publica seus dados
+
+O DATASUS publica arquivos em **`.dbc`** (um DBF comprimido), organizados por **sistema**, por **UF de processamento** e por **competência** (o mês de referência). O nome do arquivo segue um padrão fixo, e conhecê-lo ajuda a diagnosticar erro de download:
+
+| Sistema | Como o nome é montado | Exemplo | O que há dentro |
+|:---|:---|:---|:---|
+| SIM | `DO` + UF + `AAAAMM` | `DORJ2201.dbc` | Óbitos do RJ, janeiro de 2022 |
+| SINAN | `DENGBR` + ano com 2 dígitos | `DENGBR22.dbc` | Notificações de dengue no Brasil, 2022 |
+| SINASC | `DN` + UF + `AAAAMM` | `DNRJ2201.dbc` | Nascidos vivos do RJ, janeiro de 2022 |
+| SIH | `RD` + UF + `AAAAMM` | `RDRJ2201.dbc` | Internações pagas pelo SUS no RJ, 01/2022 |
+
+Duas armadilhas aparecem já aqui:
+
+1. **Competência não é a data do evento.** No SIH, a competência é o mês de pagamento da internação, que pode ser posterior à alta. No SIM, o arquivo é organizado pelo mês de processamento do registro.
+2. **UF do arquivo não é UF de residência.** Um óbito de morador de Minas ocorrido no Rio está no arquivo do Rio, com código de município de Minas. Filtrar por UF do arquivo **não** é filtrar por residentes.
+
+::: {.callout-warning}
+## Registre sempre a data de extração
+Os últimos meses publicados costumam ser preliminares e são substituídos depois. Um número extraído em janeiro pode ser diferente do extraído em junho, e um resultado de saúde pública sem data de extração não é reprodutível. O capítulo 8 mostra como guardar essa informação no próprio dado.
+:::
+
+## Baixar os microdados
+
+A função procura os arquivos no servidor, baixa só os que existem, lê o `.dbc` e empilha tudo em uma tabela. O argumento `vars` escolhe as colunas antes da leitura — o que faz diferença quando se baixam vários anos.
+
+```{r}
+#| echo: true
+#| eval: false
+library(microdatasus)
+
+# Óbitos no Rio de Janeiro, 2020 a 2022
+sim_rj <- fetch_datasus(
+  year_start = 2020, month_start = 1,
+  year_end   = 2022, month_end  = 12,
+  uf = "RJ",
+  information_system = "SIM-DO",
+  vars = c("DTOBITO", "CODMUNRES", "CAUSABAS", "SEXO", "IDADE", "RACACOR")
+)
+```
+
+Para o SINAN não se informa UF: os arquivos de dengue são nacionais, um por ano.
+
+```{r}
+#| echo: true
+#| eval: false
+# Notificações de dengue no Brasil, 2022 e 2023
+dengue_br <- fetch_datasus(
+  year_start = 2022, year_end = 2023,
+  information_system = "SINAN-DENGUE",
+  vars = c("DT_NOTIFIC", "SEM_NOT", "ID_MUNICIP", "CLASSI_FIN")
+)
+```
+
+O argumento `track_source = TRUE` acrescenta uma coluna com o nome do arquivo de origem de cada registro. É útil para auditar de onde veio cada linha quando se empilham 36 arquivos.
+
+## O que as funções de processamento fazem
+
+O microdado bruto é eficiente para armazenar e ruim para ler: códigos numéricos, datas em texto, espaços sobrando. As funções `process_*()` fazem três coisas:
+
+1. **Recodificam** os campos categóricos com os dicionários oficiais (sexo, raça/cor, classificação final);
+2. **Normalizam** o texto e as datas;
+3. **Acrescentam** o nome do município e a UF a partir do código IBGE.
+
+O exemplo usa o conjunto de amostra que acompanha o pacote — 100 registros do SIM — para que o capítulo rode mesmo sem internet:
+
+```{r}
+#| echo: true
+#| label: tbl-sim-bruto
+#| tbl-cap: "Microdados do SIM antes do processamento: códigos numéricos e datas em texto."
+
+library(microdatasus)
+library(dplyr)
+
+sim_bruto <- microdatasus::sim_do_sample
+
+sim_bruto |>
+  select(DTOBITO, CODMUNRES, CAUSABAS, SEXO, RACACOR) |>
+  head(5) |>
+  knitr::kable()
+```
+
+```{r}
+#| echo: true
+#| label: tbl-sim-processado
+#| tbl-cap: "Os mesmos registros depois de `process_sim()`: datas normalizadas, categorias legíveis e município identificado."
+
+sim_proc <- process_sim(sim_bruto, municipality_data = TRUE)
+
+sim_proc |>
+  select(DTOBITO, CODMUNRES, munResNome, CAUSABAS, SEXO) |>
+  head(5) |>
+  knitr::kable()
+```
+
+`DTOBITO` passou de `20160101` para `2016-01-01` e `munResNome` apareceu. Parece cosmético, mas é o que permite contar por município sem consultar tabela externa.
+
+::: {.box-dica2}
+## Depois do processamento, tudo é texto
+As funções devolvem **todas as colunas como caractere**, inclusive datas e idade. Converta o que for usar em conta, senão `sum()` e `mean()` falham ou devolvem resultado errado:
+
+```r
+sim_proc <- sim_proc |>
+  mutate(data_obito = as.Date(DTOBITO),
+         idade_anos = as.numeric(IDADE))
+```
+:::
+
+## Contar por município e mês
+
+Este é o passo que transforma microdado em dado ecológico. A lógica é sempre a mesma: **agrupar** pelas chaves (município e mês), **contar** os eventos e, se preciso, **classificar** o que interessa.
+
+```{r}
+#| echo: true
+#| label: tbl-sim-agregado
+#| tbl-cap: "Óbitos por município de residência e mês, com a contagem de causas respiratórias (CID-10 capítulo J)."
+
+library(lubridate)
+
+obitos_mes <- sim_proc |>
+  mutate(
+    data_obito   = as.Date(DTOBITO),
+    id_municipio = substr(CODMUNRES, 1, 6),
+    ano_mes      = floor_date(data_obito, "month"),
+    respiratoria = substr(CAUSABAS, 1, 1) == "J"
+  ) |>
+  summarise(
+    obitos      = n(),
+    obitos_resp = sum(respiratoria, na.rm = TRUE),
+    .by = c(id_municipio, munResNome, ano_mes)
+  ) |>
+  arrange(id_municipio, ano_mes)
+
+obitos_mes |> head(6) |> knitr::kable()
+```
+
+Três decisões aparecem nesse trecho:
+
+- **`substr(CODMUNRES, 1, 6)`** — os arquivos do SIM trazem o código de 6 dígitos; o código IBGE completo tem 7. Cortar em 6 é o caminho mais curto para juntar com outras bases, e o capítulo 8 mostra a conciliação completa.
+- **`floor_date(data, "month")`** — transforma a data em uma data de primeiro dia do mês. É o mesmo padrão usado nos outros capítulos, e o que permite juntar com qualquer base mensal.
+- **`.by =`** em vez de `group_by()` — deixa explícito o que é chave de agregação, sem alterar a tabela de entrada.
+
+## SINAN: a dengue e o filtro que todo mundo esquece
+
+O SINAN registra notificações de agravos compulsórios. A série de dengue depende de três coisas que variam no tempo e no espaço: a **incidência real**, a **sensibilidade da vigilância** e a **cobertura de notificação**.
+
+A coluna `CLASSI_FIN` diz o que aconteceu com cada notificação: confirmado, descartado, inconclusivo. Filtrar por ela não é opcional — sem o filtro, o número de "casos" inclui os descartados.
+
+```{r}
+#| echo: true
+#| label: tbl-sinan-classificacao
+#| tbl-cap: "Notificações de dengue na amostra do pacote, por classificação final."
+
+dengue_amostra <- process_sinan_dengue(
+  microdatasus::sinan_dengue_sample,
+  municipality_data = TRUE
+)
+
+dengue_amostra |>
+  count(CLASSI_FIN, sort = TRUE) |>
+  knitr::kable()
+```
+
+Com o filtro aplicado, a contagem por município e semana epidemiológica fica assim:
+
+```{r}
+#| echo: true
+#| label: tbl-dengue-semana
+#| tbl-cap: "Casos de dengue confirmados, por município e semana epidemiológica, na amostra do pacote."
+
+dengue_semana <- dengue_amostra |>
+  filter(CLASSI_FIN != "Descartado") |>
+  mutate(id_municipio = substr(ID_MUNICIP, 1, 6)) |>
+  summarise(
+    casos = n(),
+    .by = c(id_municipio, SEM_NOT)
+  ) |>
+  arrange(desc(casos))
+
+dengue_semana |> head(6) |> knitr::kable()
+```
+
+::: {.box-dica2}
+## O nome do município pode vir vazio
+Em arquivos antigos do SINAN, o código do município tem 6 dígitos, e a tabela de conversão do pacote espera 7 — o resultado é `munResNome` em branco. Não é erro de código: é a base. Agregue pela chave (`id_municipio`) e junte o nome depois, a partir da malha municipal do `geobr`.
+:::
+
+## SINASC e SIH: os outros dois sistemas
+
+Os dois aparecem no curso como apoio, e vale saber para que servem antes de baixar:
+
+| Sistema | O que registra | Variáveis-chave | Uso típico |
+|:---|:---|:---|:---|
+| **SINASC** | Nascidos vivos | `DTNASC`, `PESO`, `GESTACAO`, `CODMUNRES` | Denominador da mortalidade infantil; desfecho de exposição na gestação |
+| **SIH** | Internações pagas pelo SUS | `DIAG_PRINC`, `MUNIC_RES`, `DIAS_PERM`, `VAL_TOT` | Desfecho de morbidade; demanda ao SUS |
+
+```{r}
+#| echo: true
+#| label: tbl-sinasc
+#| tbl-cap: "Amostra do SINASC: data do nascimento, peso e duração da gestação, por município de residência."
+
+sinasc_proc <- process_sinasc(microdatasus::sinasc_sample, municipality_data = TRUE)
+
+sinasc_proc |>
+  select(DTNASC, CODMUNRES, munResNome, PESO, GESTACAO) |>
+  head(5) |>
+  knitr::kable()
+```
+
+O `PESO` vem como texto, em gramas, e frequentemente com valores ausentes: antes de calcular a proporção de baixo peso (< 2.500 g), conte quantos `NA` existem e decida o que fazer com eles. Uma limitação do SIH merece destaque, porque muda a interpretação: ele cobre **apenas o que o SUS pagou**. Em municípios com muitos planos de saúde, a taxa calculada sobre o SIH subestima a carga real, e o erro se correlaciona com renda.
+
+::: {.callout-warning}
+## "Internações por 100 mil habitantes" precisa de qualificação
+O correto é "**internações financiadas pelo SUS** por 100 mil habitantes". A diferença parece de redação; ela decide se o número pode ser lido como carga de doença ou apenas como demanda ao sistema.
+:::
+
+## Boas práticas no uso do microdatasus
+
+::: {.box-dica}
+1. **Baixe por UF e período**, não o Brasil inteiro, quando o estudo é municipal: o volume é desnecessário.
+2. **Escolha as variáveis com `vars`**: um arquivo do SIH tem mais de 100 colunas e você raramente precisa de mais de 10.
+3. **Deixe `stop_on_error = FALSE`** (o padrão) em séries longas: se um mês estiver indisponível, o resto é devolvido com aviso.
+4. **Aumente o `timeout`** em séries longas: o servidor do DATASUS cai com frequência.
+5. **Salve o bruto** em `dados/brutos/` com a data no nome e trabalhe a partir dele.
+:::
+
+```{r}
+#| echo: true
+#| eval: false
+# O padrão de persistência do curso
+saveRDS(
+  sim_rj,
+  here::here("dados", "brutos", paste0("sim_rj_", Sys.Date(), ".rds"))
+)
+```
+
+::: {.box-dica2}
+## Exercícios
+**4.1** — Baixe os óbitos do seu estado em 2010 e em 2022, só com `DTOBITO`, `CODMUNRES`, `CAUSABAS` e `SEXO`. Conte por município e ano e calcule a variação percentual dos óbitos por causas respiratórias. Antes de interpretar, verifique se a população desses municípios mudou na mesma direção.
+
+**4.2** — Repita com as notificações de dengue do seu estado, lembrando de filtrar `CLASSI_FIN`. Depois compare o total de notificações com o total de casos confirmados e escreva uma frase explicando por que os dois números não são o mesmo.
+:::
+
+## Resumo do capítulo
+
+- O DATASUS organiza os microdados por sistema, UF e competência — e competência não é a data do evento.
+- `fetch_datasus()` baixa e empilha; `process_*()` recodifica, normaliza e acrescenta o município.
+- Contar por município e mês é o passo que cria o dado ecológico; `floor_date()` padroniza o tempo.
+- No SINAN, filtrar por `CLASSI_FIN` é obrigatório: sem isso, os casos descartados entram na conta.
+- O SINASC serve como denominador e como desfecho; o SIH mede demanda ao SUS, não morbidade da população.
+- Registre a data de extração: dado de saúde é revisado retroativamente.

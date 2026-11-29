@@ -1,0 +1,168 @@
+## Bem-vindo {.unnumbered}
+
+Este ebook reúne o material do curso **Saúde e Ambiente no R: integração e análise exploratória de dados de saúde e ambientais**, ministrado pelo **Prof. Wagner Tassinari** (FIOCRUZ / UFRRJ).
+
+O curso parte de uma situação concreta da vigilância em saúde ambiental: os dados existem, são públicos e de boa qualidade, mas estão dispersos em plataformas distintas, com formatos, granularidades geográficas e frequências temporais diferentes. O trabalho de quem analisa começa justamente onde a maior parte dos tutoriais termina — em juntar essas bases de forma reprodutível.
+
+📧 Contato: [tassinari@ufrrj.br](mailto:tassinari@ufrrj.br)
+
+---
+
+### Para quem é este material {.unnumbered}
+
+O curso foi escrito para uma turma heterogênea: de recém-formados a doutores, quase sempre **sem experiência em programação e com pouca base estatística**. Isso teve duas consequências no desenho do material.
+
+A primeira é que ele **não supõe** que você já programou. O capítulo 2 começa do zero — instalar, abrir um projeto, entender o que é um objeto, usar os seis verbos do `dplyr`. Quem já usa R pode pular esse capítulo sem prejuízo.
+
+A segunda é que o conteúdo avançado não desapareceu: ele saiu do corpo do texto e foi para caixas marcadas como **aprofundamento**, no fim das seções. Quem está começando lê o caminho principal; quem já tem base abre a caixa e encontra a discussão completa.
+
+::: {.callout-note}
+## O que você precisa saber antes
+- **Nada de programação.** O capítulo 2 cobre o necessário.
+- **R e Positron (ou RStudio) instalados.** O capítulo 2 explica como.
+- **Noções de epidemiologia** ajudam (incidência, mortalidade), mas cada indicador é definido quando aparece.
+- Vontade de ler mensagem de erro sem desistir — é parte do trabalho.
+:::
+
+### Sobre o curso {.unnumbered}
+
+O material foi desenhado para quem precisa produzir indicadores de saúde ambiental em **nível ecológico** — agregados por município, região de saúde ou estado, e por semana, mês ou ano. Cada módulo de dados cobre **um pacote**, começando sempre pela pergunta que antecede o código: *de onde vem esse dado, quem o produz, o que ele mede e quais são seus limites?*
+
+O percurso tem cinco partes:
+
+<div class="modulo-grid">
+<div class="modulo-card">
+<h4>Parte I — Começando</h4>
+<p>Por que integrar dados de saúde e ambiente, o R do zero (instalação, projeto, objetos, os seis verbos do dplyr) e o mapa das quatro fontes que o curso usa.</p>
+</div>
+<div class="modulo-card">
+<h4>Parte II — Baixando os dados</h4>
+<p>Um módulo por pacote: microdatasus (saúde), queimadasR (fogo), datazoom.amazonia (desmatamento e uso do solo) e sidrar/censobr (população e renda).</p>
+</div>
+<div class="modulo-card">
+<h4>Parte III — Integrando</h4>
+<p>Como agregar cada fonte para município e mês, montar a grade completa, evitar a explosão de junções, validar o painel e calcular denominadores.</p>
+</div>
+<div class="modulo-card">
+<h4>Parte IV — Explorando</h4>
+<p>Séries temporais (sazonalidade, tendência, defasagens) e mapas temáticos (classificação, tmap, Moran), culminando em um estudo de caso.</p>
+</div>
+</div>
+
+### Três grupos de variáveis {.unnumbered}
+
+Todo o material gira em torno de **três grandes grupos de variáveis**, que correspondem a três perguntas diferentes:
+
+| Grupo | Papel | Exemplos | Onde é tratado |
+|:---|:---|:---|:---|
+| **Saúde** | Desfecho | Óbitos (SIM), dengue (SINAN/InfoDengue), nascimentos (SINASC), internações (SIH) | Cap. 4 |
+| **Ambientais** | Exposição e confundidor | *Climáticas*: temperatura, chuva. *Uso do solo e fogo*: desmatamento, lavoura, pastagem, focos | Cap. 5 e 6 (clima entra pronto, no painel) |
+| **Socioeconômicas** | Denominador e confundidor | População, renda, PIB municipal | Cap. 6 e 7 |
+
+![Os três grupos de variáveis convergindo para o painel município × mês.](figuras/integracao_tres_grupos.png){fig-alt="Ilustração com três colunas de cartões — saúde, ambientais (climáticas e uso do solo) e socioeconômicas — convergindo para um painel integrado município-mês."}
+
+### Estrutura do ebook {.unnumbered}
+
+| Cap. | Módulo | Pacote central | O que se aprende |
+|:----:|--------|----------------|------------------|
+| **1** | Saúde e ambiente: por que integrar | — | Nível ecológico, falácia ecológica, unidade de área, chaves de integração |
+| **2** | O R do zero | `dplyr`, `readr` | Instalar, projeto, objetos, os seis verbos, ler arquivos |
+| **3** | As fontes e os quatro pacotes | — | Mapa fonte → pacote → granularidade; o que cada pacote não faz |
+| **4** | Saúde com o `microdatasus` | `microdatasus` | SIM, SINAN, SINASC, SIH; DBC, recodificação, primeiros indicadores |
+| **5** | Fogo com o `queimadasR` | `queimadasR` | BDQueimadas, focos, FRP, agregação municipal |
+| **6** | Ambiente e uso do solo | `datazoom.amazonia` | PRODES, PAM/PPM, PIB e população municipal |
+| **7** | População e renda | `sidrar`, `censobr` | SIDRA por tabela, Censo, escolha do pacote certo |
+| **8** | Agregar: de cada fonte ao município-mês | `dplyr`, `lubridate` | Métrica certa por variável, grade completa, explosão de junção |
+| **9** | O painel: denominador e validação | `dplyr`, `sf` | População mensal, taxas, checagens, dicionário |
+| **10** | Séries temporais | `feasts`, `Kendall` | Média móvel, STL, tendência, correlação cruzada |
+| **11** | Mapas temáticos | `tmap`, `spdep` | Classificação, elementos do mapa, Moran |
+| **12** | Estudo de caso | todos | Fogo, clima e dengue no Rio de Janeiro |
+| **13** | Trabalho final | — | Roteiro, cronograma e critérios de avaliação |
+| **14** | Referências | — | Bibliografia ABNT e leituras por módulo |
+
+Cada capítulo tem uma **apresentação de slides** correspondente, acessível pelo menu *Slides* na barra superior e pelo link no início de cada capítulo.
+
+### Bibliotecas utilizadas {.unnumbered}
+
+Quatro pacotes fazem o trabalho pesado. Instale uma única vez:
+
+```r
+# Três vêm do CRAN
+install.packages(c("microdatasus", "sidrar", "censobr"))
+
+# Dois vêm do GitHub
+# install.packages("remotes")
+remotes::install_github("datazoompuc/datazoom.amazonia")
+remotes::install_github("wtassinari/queimadasR")
+```
+
+| Categoria | Biblioteca | Para que serve no curso |
+|:---|:---|:---|
+| **Saúde** | `microdatasus` | Download e pré-processamento de SIM, SINASC, SIH e SINAN |
+| **Ambiental** | `queimadasR` | Focos de queimadas do BDQueimadas/INPE |
+| | `datazoom.amazonia` | PRODES, PAM/PPM, PIB e população municipal |
+| **Social** | `sidrar` | Tabelas agregadas do IBGE por município (população, renda) |
+| | `censobr` | Microdados do Censo (2010 e 2022) em Parquet |
+| **Manipulação** | `dplyr`, `tidyr`, `stringr` | Filtrar, criar colunas, agrupar, juntar |
+| | `lubridate` | Datas, semanas epidemiológicas, competências mensais |
+| | `janitor` | Limpeza de nomes e tabulações rápidas |
+| **Dados espaciais** | `sf`, `geobr` | Objetos espaciais e malhas do IBGE |
+| **Visualização** | `ggplot2`, `patchwork` | Gráficos e composição de painéis |
+| | `tmap`, `leaflet` | Mapas temáticos estáticos e interativos |
+| | `classInt`, `viridis` | Classificação e paletas |
+| **Séries temporais** | `feasts`, `tsibble`, `slider` | Decomposição e janelas móveis |
+| | `Kendall`, `trend` | Teste de Mann-Kendall |
+| **Estatística espacial** | `spdep` | Vizinhança e Moran |
+| **Relatório** | `knitr`, `kableExtra` | Tabelas e relatórios reprodutíveis |
+
+### Sobre os dados usados nos exemplos {.unnumbered}
+
+::: {.callout-important}
+## Dados reais, recorte didático
+Todos os exemplos usam **dados públicos reais**, com recortes que cabem em uma aula: o estado do Rio de Janeiro (92 municípios), de 2015 a 2023, e alguns municípios da Amazônia no capítulo 6.
+
+Os arquivos processados ficam em `dados/`, e os scripts em `R/` refazem a coleta. Onde o download depende de servidores que podem estar indisponíveis, o código aparece no capítulo mas **não é executado na renderização** — ele é o roteiro que você roda na sua máquina, com os dados de exemplo já disponíveis para o restante funcionar.
+:::
+
+Quatro notas de transparência metodológica:
+
+1. **Saúde**: a série semanal de dengue vem do **InfoDengue** (Fiocruz/FGV), que integra notificações do SINAN e correções de atraso; óbitos vêm do **SIM**. O capítulo 4 ensina o caminho direto pelo `microdatasus`.
+2. **Fogo**: focos do **BDQueimadas/INPE**, a mesma base que o `queimadasR` baixa em arquivos anuais.
+3. **Clima**: temperatura e chuva vêm de **reanálise NASA POWER** no centroide de cada município. Não há módulo de clima no curso: as colunas já chegam prontas no painel, e o capítulo 12 explica a origem e os limites dessa escolha.
+4. **Social**: população e renda vêm do **SIDRA/IBGE** (tabelas 6579, 4714 e 10295), consultadas pelo pacote `sidrar`.
+
+### Como usar o material {.unnumbered}
+
+::: box-dica
+**Três formas de percorrer o curso**
+
+1. **Sequencial** — do capítulo 1 ao 13, na ordem, executando os códigos;
+2. **Por pacote** — se você já trabalha com DATASUS, comece no capítulo 4 e vá direto ao 8 (agregação);
+3. **Por tarefa** — precisa montar um painel município-mês? Capítulos 8 e 9. Precisa de mapas? 11. Precisa de um desenho de estudo completo? 12.
+:::
+
+### Como reproduzir este ebook {.unnumbered}
+
+```bash
+# clonar o projeto
+git clone https://github.com/wtassinari/saude_ambiente_ebook.git
+cd saude_ambiente_ebook
+
+# renderizar o livro (HTML em docs/)
+quarto render
+
+# renderizar apenas um capítulo
+quarto render 08-agregar.qmd
+
+# renderizar os slides (sempre depois do livro)
+quarto render apresentacoes
+```
+
+### Licença e citação {.unnumbered}
+
+Este material está licenciado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use, adapte e cite:
+
+```
+TASSINARI, Wagner. Saúde e Ambiente no R: integração e análise exploratória
+de dados de saúde e ambientais. Rio de Janeiro: FIOCRUZ/UFRRJ, 2026.
+```

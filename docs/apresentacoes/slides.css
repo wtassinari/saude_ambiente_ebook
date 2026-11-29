@@ -1,0 +1,38 @@
+/* Logo INI/FIOCRUZ no canto inferior direito de todos os slides */
+
+.reveal .slide-logo {
+  display: none;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  width: 150px;
+  height: 75px;
+  background-image: url("logo-ini-fiocruz.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-color: #ffffff;
+  padding: 4px 6px;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* Não cobre a numeração dos slides nem o rodapé do Quarto */
+.reveal .slide-number {
+  right: 8px;
+  bottom: 78px;
+  font-size: 0.7em;
+}
+
+@media print {
+  body::after {
+    display: none;
+  }
+}

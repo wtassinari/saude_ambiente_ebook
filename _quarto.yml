@@ -1,0 +1,148 @@
+project:
+  type: book
+  output-dir: docs
+
+book:
+  title: "Saúde e Ambiente no R"
+  subtitle: "Integração e análise exploratória de dados de saúde e ambientais"
+  author:
+    - name: "Prof. Wagner Tassinari"
+      affiliation: "FIOCRUZ / UFRRJ"
+      email: "tassinari@ufrrj.br"
+  date: "2026"
+  date-format: "YYYY"
+  cover-image: "figuras/capa_curso.png"
+  favicon: "figuras/icone.png"
+  site-url: "https://wtassinari.github.io/saude_ambiente_ebook/"
+  description: |
+    Material do curso Saúde e Ambiente no R: acesso, manipulação, integração e
+    análise exploratória de dados de saúde em nível ecológico e de dados
+    ambientais, com os pacotes microdatasus, queimadasR, datazoom.amazonia,
+    sidrar e censobr.
+
+  chapters:
+    - index.qmd
+    - part: "Parte I — Começando"
+      chapters:
+        - 01-por-que.qmd
+        - 02-r-do-zero.qmd
+        - 03-fontes.qmd
+    - part: "Parte II — Baixando os dados"
+      chapters:
+        - 04-microdatasus.qmd
+        - 05-queimadas.qmd
+        - 06-amazonia.qmd
+        - 07-sociais.qmd
+    - part: "Parte III — Integrando"
+      chapters:
+        - 08-agregar.qmd
+        - 09-painel.qmd
+    - part: "Parte IV — Explorando"
+      chapters:
+        - 10-series.qmd
+        - 11-mapas.qmd
+        - 12-caso.qmd
+    - part: "Parte V — Fechando"
+      chapters:
+        - 13-trabalho.qmd
+        - 14-referencias.qmd
+  navbar:
+    background: "#1f4e5f"
+    foreground: "white"
+    logo-alt: "Saúde e Ambiente no R"
+    right:
+      - text: "Slides"
+        menu:
+          - text: "1. Por que integrar"
+            href: apresentacoes/01-por-que_slides.html
+          - text: "2. O R do zero"
+            href: apresentacoes/02-r-do-zero_slides.html
+          - text: "3. Fontes e pacotes"
+            href: apresentacoes/03-fontes_slides.html
+          - text: "4. microdatasus"
+            href: apresentacoes/04-microdatasus_slides.html
+          - text: "5. queimadasR"
+            href: apresentacoes/05-queimadas_slides.html
+          - text: "6. datazoom.amazonia"
+            href: apresentacoes/06-amazonia_slides.html
+          - text: "7. sidrar e censobr"
+            href: apresentacoes/07-sociais_slides.html
+          - text: "8. Agregar"
+            href: apresentacoes/08-agregar_slides.html
+          - text: "9. O painel"
+            href: apresentacoes/09-painel_slides.html
+          - text: "10. Séries temporais"
+            href: apresentacoes/10-series_slides.html
+          - text: "11. Mapas temáticos"
+            href: apresentacoes/11-mapas_slides.html
+          - text: "12. Estudo de caso"
+            href: apresentacoes/12-caso_slides.html
+          - text: "13. Trabalho final"
+            href: apresentacoes/13-trabalho_slides.html
+      - icon: github
+        href: "https://github.com/wtassinari/saude_ambiente_ebook"
+
+  sidebar:
+    style: "docked"
+    background: "light"
+    search: true
+    collapse-level: 2
+
+  page-footer:
+    left: |
+      **Saúde e Ambiente no R** — Prof. Wagner Tassinari (FIOCRUZ / UFRRJ)
+    right: |
+      Construído com [Quarto](https://quarto.org/) · Licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+  search: true
+  sharing: [twitter, facebook, linkedin]
+
+bibliography: references.bib
+csl: abnt.csl
+
+format:
+  html:
+    theme:
+      light: [flatly, styles.css]
+      dark: [darkly, styles.css]
+    toc: true
+    toc-depth: 3
+    toc-title: "Neste Capítulo"
+    number-sections: true
+    number-depth: 3
+    code-fold: false
+    code-tools: false
+    code-copy: true
+    code-overflow: scroll
+    code-link: false
+    highlight-style: pygments
+    df-print: paged
+    fig-align: center
+    fig-cap-location: bottom
+    crossref:
+      fig-title: "Figura"
+      tbl-title: "Tabela"
+      eq-title: "Equação"
+      fig-prefix: "Figura"
+      tbl-prefix: "Tabela"
+      eq-prefix: "Equação"
+      sec-prefix: "Seção"
+    lang: pt-BR
+    grid:
+      sidebar-width: 280px
+      body-width: 900px
+      margin-width: 200px
+
+execute:
+  echo: true
+  warning: false
+  message: false
+  cache: false
+  freeze: auto
+
+knitr:
+  opts_chunk:
+    comment: "#>"
+    fig.align: "center"
+    out.width: "90%"
+    cache.lazy: false

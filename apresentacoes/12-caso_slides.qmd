@@ -1,0 +1,188 @@
+---
+title: "Estudo de caso: dengue, fogo e clima no Rio de Janeiro"
+subtitle: "Saúde e Ambiente no R — Módulo 12"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## A pergunta ecológica
+
+> Entre 2015 e 2023, em municípios do Rio de Janeiro, focos de queimada estão associados à incidência de dengue no mesmo mês, após controlar clima e sazonalidade?
+
+<div style="font-size: 80%;">
+
+- Unidade: município × mês.
+- Exposição: contagem ou densidade de focos.
+- Desfecho: casos de dengue / população.
+- Defasagem: mesmo mês, embora a biologia sugira semanas.
+
+</div>
+
+## O que a pergunta deixa explícito
+
+- Mudar a unidade para região × semana mudaria escala e ruído.
+- Contagem mede risco absoluto; densidade mede intensidade local.
+- O efeito do fogo pode ser indireto e defasado.
+- O objetivo é medir a sensibilidade às decisões, não “provar” uma hipótese.
+
+## Descrever antes de modelar
+
+<div style="font-size: 80%;">
+
+- Verifique municípios, meses e população disponível.
+- Descreva casos, focos e incidência.
+- Procure excesso de zeros na exposição.
+- Compare variância e média dos casos.
+- Sobredispersão e zeros orientam a família do modelo.
+
+</div>
+
+```r
+painel |>
+  summarise(
+    municipios = n_distinct(id_municipio),
+    meses = n_distinct(ano_mes),
+    casos = sum(casos),
+    focos = sum(n_focos),
+    meses_sem_foco = mean(n_focos == 0)
+  )
+```
+
+## O modelo de contagem
+
+- Casos são contagens; população entra como `offset`.
+- A variância excede a média: use quasi-Poisson ou binomial negativa.
+- Efeitos fixos de mês controlam sazonalidade comum.
+- Efeitos de ano e município controlam diferenças sistemáticas.
+
+$$\log E(casos_{it}) = \log(pop_{it}) + \beta_1 focos_{it} + clima + mês + ano + município$$
+
+## Padronizar a exposição
+
+- `focos_z` tem média 0 e desvio-padrão 1.
+- `exp(β₁)` é a razão de taxas por aumento de um desvio-padrão.
+- A interpretação é relativa, não “por um foco” necessariamente.
+
+```r
+painel <- painel |>
+  mutate(
+    focos_z = as.numeric(scale(n_focos)),
+    temp_z = as.numeric(scale(t2m)),
+    umid_z = as.numeric(scale(umid)),
+    chuva_z = as.numeric(scale(precip)),
+    mes_f = factor(mes), ano_f = factor(ano)
+  )
+```
+
+## Três especificações
+
+```r
+m_bruto <- glm(casos ~ focos_z + offset(log(populacao)),
+               family = quasipoisson(), data = painel)
+
+m_clima <- glm(casos ~ focos_z + temp_z + umid_z + chuva_z +
+                 mes_f + ano_f + offset(log(populacao)),
+               family = quasipoisson(), data = painel)
+
+m_completo <- glm(casos ~ focos_z + temp_z + umid_z + chuva_z +
+                    mes_f + ano_f + factor(id_municipio) +
+                    offset(log(populacao)),
+                  family = quasipoisson(), data = painel)
+```
+
+## O sinal se inverte
+
+| Modelo | O que compara | Resultado central |
+|:--|:--|:--|
+| Bruto | Focos e dengue sem controle | RR < 1, associação negativa |
+| + clima, mês e ano | Variação além do calendário | Próxima de nula, muda de sinal |
+| + efeitos fixos municipais | Município consigo mesmo | RR ajustado **1,03**, positivo |
+
+- A mesma base produz associações de −7% a +3% conforme o ajuste.
+
+## Como interpretar a inversão
+
+- O modelo bruto captura a sazonalidade compartilhada.
+- Focos aumentam na estação seca, quando dengue pode estar caindo.
+- Ajustar clima, mês e ano remove o ciclo comum.
+- Efeitos fixos exploram variação dentro do município ao longo do tempo.
+- O efeito ajustado é pequeno: cerca de 3% por desvio-padrão.
+
+## Escrever sem extrapolar
+
+<div style="font-size: 80%;">
+
+**Evite:** “as queimadas aumentam a dengue em 3%”.
+
+**Prefira:** “após ajuste por clima, sazonalidade e efeitos fixos, observou-se associação positiva modesta entre focos e dengue no mesmo mês (RR 1,03; IC 95% ...), compatível com confundimento residual; o desenho ecológico não permite inferência causal”.
+
+</div>
+
+## Sensibilidade à defasagem
+
+- “Mesmo mês” é uma escolha testável, não uma verdade biológica.
+- Reestime com defasagens de 0 a 3 meses.
+- A associação foi mais forte no mês corrente e desapareceu em lags maiores.
+- Esse padrão pode indicar efeito agudo ou exposição simultânea.
+
+```r
+painel |>
+  arrange(id_municipio, ano_mes) |>
+  group_by(id_municipio) |>
+  mutate(focos_lag = lag(n_focos, n = 1)) |>
+  ungroup()
+```
+
+## Diagnóstico e limitações { .smaller }
+
+| Limitação | Consequência | Resposta possível |
+|:--|:--|:--|
+| Autocorrelação | Erros-padrão otimistas | Estrutura AR ou erros robustos |
+| Sobredispersão | IC estreitos demais | Quasi-Poisson / binomial negativa |
+| Fumaça atravessa fronteiras | Exposição incompleta | Buffers e vizinhos |
+| Subnotificação | Desfecho variável | Sensibilidade com casos estimados |
+| Confundimento não medido | Associação residual | Efeitos fixos ajudam, não resolvem |
+
+## O que o modelo não resolve
+
+- A escala mensal perde defasagens curtas.
+- Efeitos fixos não controlam tudo que varia no tempo.
+- Casos notificados não equivalem a todos os casos reais.
+- Associação municipal não prova mecanismo individual.
+- Diagnósticos de dispersão e autocorrelação fazem parte do resultado.
+
+## Fechando o ciclo analítico
+
+**Fonte → download → agregação → integração → exploração → modelo → interpretação limitada**
+
+- A decisão metodológica pesa mais que a sintaxe.
+- O mesmo dado pode responder perguntas diferentes conforme a unidade e o ajuste.
+- Sensibilidade a exposição, defasagem e erro-padrão é parte da conclusão.
+
+## Para praticar
+
+1. Refaça o modelo 3 com densidade de focos por 1.000 km². O que muda?
+2. Troque dengue por internações respiratórias e justifique a expectativa.
+3. Calcule erro-padrão agrupado por município. Como mudam os intervalos?
+
+## Resumo
+
+- Uma pergunta ecológica deve declarar unidade, exposição, desfecho e defasagem.
+- Descrição de zeros e sobredispersão orienta o modelo de contagem.
+- O modelo bruto captura sazonalidade e pode inverter o sinal.
+- O RR ajustado foi **1,03**, uma associação pequena e não causal.
+- Sensibilidade e limitações são parte do resultado, não apêndice.
+
+Fim do curso: trabalho final

@@ -1,0 +1,51 @@
+## Referências {.unnumbered}
+
+As referências abaixo foram citadas ao longo do livro e são geradas automaticamente a partir do arquivo `references.bib`, no estilo ABNT.
+
+::: {#refs}
+:::
+
+## Leituras recomendadas por módulo {.unnumbered}
+
+### Começando no R
+- WICKHAM, H.; ÇETINKAYA-RUNDEL, M.; GROLEMUND, G. *R for Data Science*. 2. ed. Sebastopol: O'Reilly, 2023. Disponível em: <https://r4ds.hadley.nz/>.
+- POSIT. *Positron*: ambiente integrado para R e Python. Disponível em: <https://positron.posit.co/>.
+- IBGE. *SIDRA*: sistema de recuperação automática de dados agregados. Disponível em: <https://sidra.ibge.gov.br/>.
+
+### Fundamentos e desenho ecológico
+
+- MORGENSTERN, H. Ecologic studies in epidemiology: concepts, principles, and methods. *Annual Review of Public Health*, v. 16, p. 61–81, 1995.
+- GREENLAND, S.; ROBINS, J. Ecological studies: biases, misconceptions, and counterexamples. *American Journal of Epidemiology*, v. 139, n. 7, p. 747–760, 1994.
+- MEDRONHO, R. A. et al. *Epidemiologia*. 2. ed. São Paulo: Atheneu, 2009.
+
+### Dados de saúde (DATASUS)
+
+- SALDANHA, R. F. *microdatasus*: download e pré-processamento de microdados do DATASUS. 2020. Disponível em: <https://github.com/rfsaldanha/microdatasus>.
+- BRASIL. Ministério da Saúde. *Transferência de arquivos do DATASUS*. Disponível em: <https://datasus.saude.gov.br/transferencia-de-arquivos/>.
+- DataZoom/PUC-Rio. *datazoom.amazonia*: pacote de acesso e organização de dados ambientais da Amazônia. Disponível em: <https://github.com/datazoompuc>.
+
+### Fogo e uso do solo
+
+- INPE. *BDQueimadas*: banco de dados de queimadas. Disponível em: <https://terrabrasilis.dpi.inpe.br/queimadas/bdqueimadas/>.
+- TASSINARI, W. *queimadasR*: pacote para download e análise de dados de queimadas do INPE. Disponível em: <https://github.com/wtassinari/queimadasR>.
+
+### Indicadores sociais
+- IBGE. *Censo Demográfico 2022*: rendimento domiciliar per capita (tabela 10295). Disponível em: <https://sidra.ibge.gov.br/tabela/10295>.
+- IBGE. *Pesquisa Nacional por Amostra de Domicílios Contínua*. Disponível em: <https://www.ibge.gov.br/estatisticas/sociais/trabalho/9171-pesquisa-nacional-por-amostra-de-domicilios-continua-mensal.html>.
+- FREIRE, F. H. M. A. et al. *censobr*: an R package to access Brazilian census data. 2023. Disponível em: <https://ipea.github.io/censobr/>.
+### Análise espacial
+
+- BIVAND, R. S.; PEBESMA, E.; GÓMEZ-RUBIO, V. *Applied Spatial Data Analysis with R*. 2. ed. New York: Springer, 2013.
+- DRUCK, S. et al. (ed.). *Análise Espacial de Dados Geográficos*. Brasília: EMBRAPA, 2004.
+- ANSELIN, L. Local indicators of spatial association — LISA. *Geographical Analysis*, v. 27, n. 2, p. 93–115, 1995.
+
+### Séries temporais
+
+- HYNDMAN, R. J.; ATHANASOPOULOS, G. *Forecasting: Principles and Practice*. 3. ed. Melbourne: OTexts, 2021.
+- SHUMWAY, R. H.; STOFFER, D. S. *Time Series Analysis and Its Applications*. 4. ed. Cham: Springer, 2017.
+
+### Ferramentas
+
+- WICKHAM, H.; ÇETINKAYA-RUNDEL, M.; GROLEMUND, G. *R for Data Science*. 2. ed. Sebastopol: O'Reilly, 2023.
+- PEBBESMA, E.; BIVAND, R. *Spatial Data Science: With Applications in R*. Boca Raton: CRC Press, 2023.
+- POSIT. *Quarto*: sistema de publicação científica e técnica. Disponível em: <https://quarto.org>.

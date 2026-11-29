@@ -1,0 +1,193 @@
+---
+title: "Mortalidade, nascidos vivos e internações"
+subtitle: "Saúde e Ambiente no R — Módulo 4"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## Como o DATASUS publica { .smaller }
+
+- Arquivos `.dbc`: DBF comprimido pelo algoritmo PKWare.
+- Organização por sistema, UF de processamento e competência.
+- A competência não é necessariamente a data do evento.
+- Arquivos recentes podem ser preliminares e depois substituídos.
+
+| Sistema | Exemplo | Conteúdo |
+|:--|:--|:--|
+| SIM | `DORJ2201.dbc` | Óbitos |
+| SINASC | `DNRJ2201.dbc` | Nascidos vivos |
+| SIH | `RDRJ2201.dbc` | AIHs |
+| SINAN | `DENGBR22.dbc` | Dengue |
+
+## Três armadilhas de origem
+
+<div style="font-size: 80%;">
+
+- **Competência ≠ evento:** no SIH, é mês de pagamento da AIH.
+- **UF do arquivo ≠ residência:** filtre residentes pelo código de residência.
+- **Preliminar ≠ definitivo:** registre a data de extração.
+- Resultado sem data de extração não é plenamente reprodutível.
+
+</div>
+
+## Download com `fetch_datasus()`
+
+```r
+library(microdatasus)
+
+sim_rj <- fetch_datasus(
+  year_start = 2020, month_start = 1,
+  year_end = 2022, month_end = 12,
+  uf = "RJ", information_system = "SIM-DO",
+  vars = c("DTOBITO", "CODMUNRES", "CAUSABAS"),
+  track_source = TRUE
+)
+```
+
+- `vars` reduz a memória antes da leitura.
+- `track_source` preserva o arquivo de origem de cada registro.
+
+## SIH: meses são obrigatórios
+
+```r
+sih_rj <- fetch_datasus(
+  year_start = 2022, month_start = 1,
+  year_end = 2022, month_end = 12,
+  uf = "RJ", information_system = "SIH-RD",
+  vars = c("ANO_CMPT", "MES_CMPT", "MUNIC_RES", "DIAG_PRINC")
+)
+```
+
+- O SIH registra AIHs pagas pelo SUS.
+- Para séries longas, a conexão FTP pode falhar.
+- Baixe por UF e período, não o Brasil inteiro.
+
+## O papel de `process_*()`
+
+<div style="font-size: 80%;">
+
+- Recodifica categorias com dicionários oficiais.
+- Normaliza texto, espaços e datas.
+- Acrescenta município e UF a partir do código IBGE.
+- As colunas continuam sendo texto; converta explicitamente.
+
+</div>
+
+```r
+sim_proc <- process_sim(sim_bruto, municipality_data = TRUE) |>
+  mutate(
+    data_obito = as.Date(DTOBITO),
+    ano_mes = format(data_obito, "%Y-%m"),
+    idade_anos = as.numeric(IDADE)
+  )
+```
+
+## Do microdado ao dado ecológico
+
+- Agregar é agrupar pelas chaves de município e tempo.
+- Conte eventos e derive o indicador depois.
+- `substr(CODMUNRES, 1, 6)` concilia códigos antigos, com perda de distinção.
+- `.by =` explicita a chave sem alterar o objeto de entrada.
+
+```r
+obitos_mes <- sim_proc |>
+  mutate(id_municipio = substr(CODMUNRES, 1, 6),
+         ano_mes = format(as.Date(DTOBITO), "%Y-%m"),
+         respiratoria = substr(CAUSABAS, 1, 1) == "J") |>
+  summarise(obitos_resp = sum(respiratoria, na.rm = TRUE),
+            .by = c(id_municipio, munResNome, ano_mes))
+```
+
+## Uma função reutilizável
+
+```r
+agregar_municipio_mes <- function(dados, coluna_data, ...) {
+  dados |>
+    mutate(data = as.Date(.data[[coluna_data]]),
+           ano_mes = format(data, "%Y-%m")) |>
+    summarise(..., .by = c(id_municipio, ano_mes))
+}
+```
+
+- O padrão se repete em SIM, SINASC, SIH e SINAN.
+- Encapsular reduz cópia e melhora a rastreabilidade.
+
+## SIH: demanda ao SUS
+
+- `DIAG_PRINC` traz o diagnóstico principal.
+- `MUNIC_RES` identifica o município de residência.
+- O sistema cobre apenas internações financiadas pelo SUS.
+- Em municípios com mais planos, a subestimação pode ser maior.
+- Escreva “internações financiadas pelo SUS por 100 mil habitantes”.
+
+| Pergunta | Interpretação adequada |
+|:--|:--|
+| Carga total de doença | Não respondida diretamente |
+| Demanda ao SUS | Indicador apropriado |
+| Comparação ecológica | Exige discutir renda e cobertura |
+
+## SINAN e SINASC
+
+<div style="font-size: 80%;">
+
+- SINAN depende de incidência, vigilância e cobertura de notificação.
+- Para dengue, filtre `CLASSI_FIN` por casos confirmados.
+- SINASC pode ser denominador de mortalidade infantil.
+- Também é desfecho: baixo peso, prematuridade e APGAR.
+
+```r
+sinasc_proc |>
+  mutate(peso_g = as.numeric(PESO)) |>
+  summarise(prop_baixo_peso =
+              mean(peso_g < 2500, na.rm = TRUE))
+```
+
+</div>
+
+## Boas práticas e persistência
+
+```r
+saveRDS(
+  sim_rj,
+  here::here("dados", "brutos",
+             paste0("sim_rj_", Sys.Date(), ".rds"))
+)
+```
+
+- Baixe por UF e período.
+- Selecione apenas as variáveis necessárias.
+- Use `stop_on_error = FALSE` em séries longas.
+- Nunca sobrescreva o bruto.
+- Registre extração e versão do pacote.
+
+## Para praticar
+
+<div style="font-size: 80%;">
+
+- Baixe óbitos de 2010 e 2022 com quatro variáveis essenciais.
+- Agregue por município e ano; compare causas respiratórias.
+- Repita com SIH e explique por que as taxas não são iguais.
+
+</div>
+
+## Resumo
+
+- O DATASUS organiza arquivos por sistema, UF de processamento e competência.
+- `fetch_datasus()` baixa; `process_*()` recodifica e acrescenta município.
+- A agregação por município e mês cria o dado ecológico.
+- SIH mede demanda financiada pelo SUS, não toda a morbidade.
+- Extração datada e bruto preservado sustentam a reprodutibilidade.
+
+Próximo módulo: focos de queimada com o `queimadasR`.

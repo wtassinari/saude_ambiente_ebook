@@ -1,0 +1,284 @@
+## Saúde e ambiente: por que e como integrar dados
+
+::: {.callout-tip}
+## Objetivos do capítulo
+Ao final deste capítulo, você deverá ser capaz de:
+
+- Explicar o que é analisar dados em **nível ecológico** (por área, não por pessoa) e por que essa é a unidade usual na vigilância em saúde ambiental;
+- Reconhecer as duas armadilhas desse tipo de estudo: a **falácia ecológica** e o **problema da unidade de área modificável**;
+- Descrever um indicador pelos seus cinco componentes: numerador, denominador, unidade geográfica, unidade temporal e fonte;
+- Identificar as três **chaves de integração** usadas no Brasil (código IBGE, semana epidemiológica, competência mensal);
+- Organizar um projeto de análise que outra pessoa consiga repetir.
+:::
+
+::: {.callout-note}
+## Slides do Capítulo 1
+[Clique aqui para acessar a apresentação](apresentacoes/01-por-que_slides.html){target="_blank"}
+:::
+
+## O problema que justifica o curso
+
+Uma secretaria municipal de saúde quer responder a uma pergunta aparentemente simples: *as internações por doenças respiratórias aumentam nos meses em que há mais queimada no município?*
+
+Para responder, é preciso reunir quatro conjuntos de dados no mesmo recorte de espaço e de tempo:
+
+- **focos de queimada** — um registro por detecção de satélite, com data e coordenada (INPE);
+- **internações e óbitos** — um registro por evento, com município de residência e mês (DATASUS);
+- **população residente** — um número por município e ano, para transformar contagem em taxa (IBGE);
+- **temperatura e chuva** — já agregadas por município e mês, a partir de reanálise meteorológica (NASA POWER).
+
+Cada base tem um produtor diferente, um formato diferente e uma granularidade diferente — uma é por ponto e por dia, outra é por município e por mês, outra é por município e por ano. Nenhuma delas se comunica com as outras por padrão. O trabalho de integração, que é o coração deste curso, consiste em construir um **denominador comum de espaço e de tempo** para que as bases possam ser comparadas. Os capítulos 4 a 7 mostram como baixar cada uma; o capítulo 8 mostra como juntá-las.
+
+::: {.fonte-dados}
+**O que a literatura já mostra**
+
+Estudos nacionais encontraram associação entre períodos de maior atividade de queimadas e aumento de internações por doenças respiratórias e cardiovasculares no Brasil [@requia2021], com custos relevantes para o SUS [@silva2013]. O que ainda falta, e é o que este curso propõe, são fluxos de trabalho que um gestor local consiga repetir no seu próprio território [@barcellos2016].
+:::
+
+## O que é analisar dados em nível ecológico
+
+Um estudo é **ecológico** quando a unidade de observação não é a pessoa, mas um **agregado**: o município, o bairro, a região de saúde, o setor censitário, o bioma. Não observamos "o João que foi internado"; observamos "o município de Seropédica, em setembro de 2021, com 34 internações respiratórias e 8 focos de queimada".
+
+Essa troca de unidade muda tudo:
+
+| Aspecto | Nível individual | Nível ecológico |
+|:---|:---|:---|
+| Unidade de observação | Pessoa | Área × tempo |
+| Desfecho medido | Doença da pessoa | Contagem, taxa ou média da área |
+| Exposição medida | Endereço, ocupação, hábito | Média, mediana ou máximo da área |
+| Precisa de denominador | Não, se for uma coorte | **Sim**: a população sob risco |
+| Vantagem principal | Controla características da pessoa | Cobre todo o território e custa pouco |
+| Risco principal | Amostra pequena, difícil de obter | Falácia ecológica e problema da unidade de área |
+
+O nível ecológico é a única opção viável para boa parte das perguntas de saúde ambiental. Não existe banco de dados nacional que registre a exposição individual de cada brasileiro à fumaça de queimadas. O que existe, e é abundante, são séries agregadas de exposição (focos, chuva, temperatura) e de desfecho (internações, óbitos, notificações).
+
+### A falácia ecológica
+
+O primeiro risco é tirar conclusão sobre pessoas a partir de uma associação entre áreas. Se municípios com mais cobertura de atenção básica apresentam mais notificações de dengue, isso **não** significa que a atenção básica aumenta a dengue. Muito provavelmente significa que esses municípios **diagnosticam e notificam** mais. Essa confusão entre associação de área e associação entre pessoas é a **falácia ecológica**, descrita por Robinson em 1950 [@robinson1950].
+
+A consequência é prática e aparece na redação do relatório. O correto é escrever "municípios com mais focos apresentaram taxas mais altas"; o incorreto é escrever "pessoas expostas à fumaça adoeceram mais". A segunda frase o dado não sustenta.
+
+### O problema da unidade de área modificável
+
+O segundo risco é que o resultado depende de **como o território é recortado**. Os mesmos casos, agregados por bairro, por município ou por região de saúde, produzem associações diferentes e mapas diferentes. Esse é o *Modifiable Areal Unit Problem* (MAUP, problema da unidade de área modificável) [@openshaw1984].
+
+```{r}
+#| echo: true
+#| fig-cap: "O mesmo conjunto de 400 pontos, contado em três recortes. Os pontos não mudam; as contagens por célula, sim."
+#| fig-alt: "Três painéis com a mesma nuvem de pontos, agregada em células de 2,5, 5 e 10 unidades; a cor indica o número de pontos por célula."
+#| label: fig-maup
+#| out-width: "100%"
+#| fig-width: 10
+#| fig-height: 3.6
+
+library(ggplot2)
+library(dplyr)
+set.seed(2026)
+
+# 400 pontos espalhados em um território de 10 x 10
+pontos <- data.frame(x = runif(400, 0, 10), y = runif(400, 0, 10))
+
+# A mesma nuvem de pontos, contada em grades de três tamanhos
+grades <- bind_rows(lapply(c(2.5, 5, 10), function(lado) {
+  pontos |>
+    mutate(cx = floor(x / lado) * lado,
+           cy = floor(y / lado) * lado) |>
+    count(cx, cy, name = "focos") |>
+    mutate(recorte = paste0("células de ", lado),
+           lado = lado,
+           centro_x = cx + lado / 2,
+           centro_y = cy + lado / 2)
+}))
+
+grades$recorte <- factor(grades$recorte, levels = paste0("células de ", c(2.5, 5, 10)))
+
+ggplot(grades, aes(centro_x, centro_y, fill = focos)) +
+  geom_tile(aes(width = lado, height = lado), colour = "white", linewidth = .4) +
+  geom_point(data = pontos, aes(x, y), size = .4, colour = "grey20",
+             alpha = .45, inherit.aes = FALSE) +
+  facet_wrap(~recorte) +
+  scale_fill_viridis_c(option = "mako", direction = -1, trans = "log10") +
+  coord_equal() +
+  labs(fill = "focos\npor célula", x = NULL, y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid = element_blank(), strip.text = element_text(face = "bold"))
+```
+
+A Figura @fig-maup mostra o essencial: os pontos são idênticos nos três painéis, só o recorte muda. As contagens por célula, e portanto qualquer mapa ou medida de associação calculada sobre elas, não são as mesmas. Não existe recorte neutro. Existe recorte **adequado à pergunta** e recorte **declarado no método**.
+
+::: {.callout-warning}
+## A regra prática do curso
+Declare no início da análise: (i) a unidade geográfica, (ii) a unidade temporal e (iii) o denominador. Se o leitor não consegue refazer o recorte a partir do texto, o resultado não é verificável.
+:::
+
+## Estudos ecológicos em epidemiologia
+
+O desenho ecológico tem história própria na epidemiologia, com vocabulário, medidas e críticas já consolidadas [@morgenstern1995ecologic; @levin2006ecologic]. Vale conhecer, porque quase todo estudo de saúde ambiental com dados secundários é, na prática, um estudo ecológico — mesmo quando o relatório não diz isso.
+
+### Quatro desenhos, quatro perguntas
+
+| Desenho | Pergunta que responde | Medida típica | Onde aparece no curso |
+|:---|:---|:---|:---|
+| **Exploratório** | Onde e quando o agravo se concentra? | Taxa bruta, mapa | Cap. 11 |
+| **Comparação entre áreas** | Áreas com mais exposição têm mais desfecho? | Correlação, razão de taxas | Caps. 9 e 12 |
+| **Série temporal** | A exposição vem antes do desfecho? Há tendência? | Série, decomposição, correlação cruzada | Cap. 10 |
+| **Painel espaço-temporal** | A associação se mantém controlando área e tempo? | Efeitos fixos, defasagem distribuída | Cap. 12 |
+
+A escolha do desenho não é questão de gosto: ela define quais explicações alternativas podem ser descartadas. Um estudo que compara áreas em um único momento não consegue separar "municípios com mais fogo têm mais internações" de "municípios com mais fogo são mais pobres, mais rurais e têm menos acesso à saúde". Um painel com efeito fixo de município elimina tudo o que não muda no tempo — e deixa o problema das variáveis que mudam.
+
+### Medidas que aparecem nesses estudos
+
+| Medida | O que é | Cuidado |
+|:---|:---|:---|
+| Taxa bruta | Casos divididos pela população, vezes 100 mil | Comparar áreas com idades muito diferentes assim é inválido |
+| Taxa padronizada por idade | Aplica as taxas por faixa de idade de cada área a uma população-padrão | Depende da população-padrão escolhida |
+| Razão de mortalidade padronizada | Óbitos observados divididos pelos esperados | Boa para áreas pequenas; não serve para comparar áreas entre si |
+| Razão de taxas | Taxa da área exposta dividida pela da área não exposta | Não é risco relativo de uma pessoa |
+| Correlação | Associação linear entre duas taxas | Sensível a valores extremos e ao recorte escolhido |
+
+O curso usa **taxa padronizada** sempre que compara municípios com estruturas etárias distintas. No Rio de Janeiro, a diferença entre a taxa bruta e a padronizada chega a 30% em municípios do litoral e da região serrana, onde a população oscila muito com a temporada.
+
+### O confundimento ecológico
+
+O problema central do desenho ecológico não é só a falta de dado individual. É a **perda de informação sobre como as variáveis se distribuem dentro de cada área** [@greenland1992ecological]. Duas áreas com a mesma taxa de internação podem ter composições opostas: uma com muitos idosos e poucos casos por idoso, outra com população jovem e alta incidência.
+
+Três consequências práticas:
+
+1. **Confundimento por composição.** A média de renda de um município não descreve nenhum morador. O coeficiente ecológico mistura o efeito de viver ali com o efeito de quem vive ali.
+2. **Viés de agregação.** A associação entre médias pode ter sinal oposto à associação entre pessoas — é a falácia ecológica vista pelo lado do cálculo.
+3. **Efeitos dentro e entre áreas.** "Municípios mais ricos têm mais casos" e "pessoas mais ricas têm mais casos" falam de mecanismos diferentes. Um painel com efeito fixo de município mede apenas a variação **dentro** de cada município ao longo do tempo.
+
+### Temporalidade: o eixo esquecido
+
+Juntar meses tem os mesmos problemas de juntar áreas. Uma série mensal esconde a defasagem entre exposição e desfecho; uma série anual esconde a sazonalidade. E a agregação temporal pode **inverter** o sinal: se o fogo ocorre em setembro e as internações em outubro, a comparação do mesmo mês encontra associação fraca, e a comparação com um mês de defasagem encontra associação forte.
+
+Por isso o capítulo 10 trata a série temporal como objeto próprio — tendência, sazonalidade, correlação cruzada — e não como um caso particular de regressão.
+
+### O que se pode e o que não se pode concluir
+
+| Pode | Não pode |
+|:---|:---|
+| Descrever onde e quando o agravo se concentra | Afirmar que as pessoas expostas adoeceram |
+| Gerar hipóteses para estudos com dados individuais | Estabelecer causalidade sem controlar confundimento |
+| Acompanhar tendências e avaliar políticas | Estimar efeito individual a partir de médias |
+| Estimar a carga de doença no território | Comparar áreas sem padronizar por idade |
+
+::: {.box-dica3}
+## Para quem vai escrever o método
+Um relato verificável informa: (i) unidade geográfica e temporal; (ii) fonte e ano de cada variável; (iii) denominador usado; (iv) método de padronização; (v) defasagem entre exposição e desfecho; (vi) teste de sensibilidade a outro recorte (município versus região de saúde); (vii) limitações de inferência. As diretrizes STROBE para estudos observacionais servem de base, com adaptações para o nível ecológico [@vonelm2007strobe].
+:::
+
+## A anatomia de um indicador ecológico
+
+Todo indicador deste curso é uma divisão: os casos (numerador) divididos pela população sob risco (denominador), multiplicados por uma constante — 1.000, 10.000 ou 100.000 — para o número ficar legível. O que importa é que numerador e denominador se refiram ao **mesmo lugar** e ao **mesmo período**. Os cinco componentes são:
+
+1. **Numerador** — a contagem de eventos: internações, óbitos, nascidos vivos, notificações, focos.
+2. **Denominador** — a população sob risco, no mesmo lugar e no mesmo período.
+3. **Unidade geográfica** — o código IBGE do município (6 dígitos nos arquivos antigos, 7 nos atuais).
+4. **Unidade temporal** — dia, semana epidemiológica, mês de competência (`AAAAMM`) ou ano.
+5. **Fonte** — o sistema de informação, a versão da extração e a data de acesso.
+
+```{r}
+#| echo: true
+#| tbl-cap: "Anatomia de três indicadores do curso: cada linha é uma divisão com numerador, denominador e escala."
+
+tibble::tribble(
+  ~indicador,                  ~numerador,                  ~denominador,          ~escala,
+  "Mortalidade geral",         "óbitos (SIM)",              "população residente", "1.000",
+  "Internações respiratórias", "AIH (SIH), CID-10 J00-J99", "população residente", "10.000",
+  "Incidência de dengue",      "casos notificados (SINAN)", "população residente", "100.000"
+)
+```
+
+Quando numerador e denominador vêm de fontes diferentes, e esse é o caso típico, a integração serve justamente para garantir que os dois falem do mesmo lugar e do mesmo período. Um erro comum e silencioso é dividir internações de 2023 pela população de 2010: a conta roda, o número sai e está errado.
+
+## As cinco perguntas antes de baixar qualquer dado
+
+Este protocolo se repete em todos os módulos do curso.
+
+::: {.box-dica}
+1. **Quem produz?** Qual instituição é responsável e com que finalidade o dado foi coletado?
+2. **O que ele mede?** Um evento (internação, foco, notificação) ou um estado (temperatura média, cobertura vegetal)?
+3. **Qual a granularidade?** Em que unidade geográfica e temporal o dado é publicado? Já houve alguma agregação antes de você?
+4. **Qual a cobertura?** Que territórios e períodos entram? Existe subnotificação conhecida?
+5. **Como se atualiza?** O dado é definitivo ou é revisado depois (como as notificações de dengue)?
+:::
+
+As respostas mudam decisões posteriores. Se o dado é revisado retroativamente, a análise não pode ser congelada sem registrar a data de extração. Se a cobertura é parcial, o mapa precisa mostrar a falha em vez de escondê-la.
+
+## O fluxo de trabalho do curso
+
+<div class="fluxo">
+<span class="etapa">1. Fonte</span><span class="seta">→</span>
+<span class="etapa">2. Download</span><span class="seta">→</span>
+<span class="etapa">3. Limpeza</span><span class="seta">→</span>
+<span class="etapa">4. Agregação</span><span class="seta">→</span>
+<span class="etapa">5. Integração</span><span class="seta">→</span>
+<span class="etapa">6. Análise exploratória</span>
+</div>
+
+Cada etapa deixa um produto em disco. Isso permite parar no meio e voltar depois sem refazer tudo:
+
+```
+dados/
+├── brutos/         # o que veio do servidor, sem edição
+│   ├── focos_rj.rds
+│   ├── dengue_rj.rds
+│   └── populacao_rj.rds
+└── processados/    # o que o curso produz
+    ├── focos_municipio_mes.rds
+    ├── dengue_municipio_mes.rds
+    └── painel_municipio_mes.rds
+```
+
+A regra vale para qualquer projeto: **nunca edite um arquivo de `brutos/`**. Se algo precisa ser corrigido, corrija o script que gera o arquivo processado. Assim, quando o dado for atualizado no servidor, você roda o script de novo e mantém a rastreabilidade.
+
+## Chaves de integração
+
+Três chaves resolvem quase todas as junções do curso.
+
+### Chave 1 — Código IBGE do município
+
+Sete dígitos, sendo os dois primeiros a unidade da federação (por exemplo, `33` é Rio de Janeiro) e os cinco seguintes o município. É o que conecta dados de saúde (SIM, SINAN, SINASC, SIH), dados do IBGE (população, PIB, Censo) e as malhas geográficas do `geobr`. Arquivos antigos usam o código de 6 dígitos, sem o último dígito verificador; nesse caso, corte os dois lados com `substr(codigo, 1, 6)`.
+
+### Chave 2 — Semana epidemiológica
+
+Semanas de segunda a domingo, escritas como `AAAASS` (por exemplo, `202336`). É a unidade do SINAN e de boa parte da vigilância. Para virar mês, converta a data de início da semana com `lubridate::year()` e `lubridate::month()` — nunca divida o número da semana por 4,33.
+
+### Chave 3 — Competência mensal
+
+Formato `AAAAMM` (por exemplo, `202309`), usado pelo SIH e por sistemas administrativos. Atenção: competência é o mês de **pagamento ou processamento**, que pode ser posterior ao mês do evento.
+
+## Reprodutibilidade: o mínimo indispensável
+
+Quatro elementos, nenhum sofisticado, todos frequentemente esquecidos.
+
+```{r}
+#| echo: true
+#| eval: false
+# 1. Um projeto, não um script solto: abra a pasta como projeto no Positron ou no RStudio
+# 2. Caminhos relativos à raiz do projeto
+here::here("dados", "brutos", "focos_rj.rds")
+
+# 3. Registro da sessão em que a análise rodou
+sessionInfo()
+
+# 4. Versões dos pacotes congeladas
+renv::init()
+```
+
+O `here` resolve caminhos a partir da raiz do projeto e evita o clássico `setwd("C:/Users/...")`, que funciona em um computador e falha em todos os outros. O `renv` congela as versões dos pacotes, para que a análise rode igual daqui a dois anos.
+
+::: {.box-dica2}
+## Exercício 1.1
+Escolha um indicador de saúde do seu município (internações por asma, por exemplo). Escreva em cinco linhas a anatomia dele: numerador, denominador, unidade geográfica, unidade temporal e fonte. Depois confira se a fonte publica o dado nessa mesma granularidade. Na maioria dos casos a resposta é "não" — e é aí que começa o trabalho de integração.
+:::
+
+## Resumo do capítulo
+
+- Análise em nível ecológico usa a área como unidade de observação e é a base da vigilância em saúde ambiental.
+- Ela exige três coisas declaradas: denominador, unidade geográfica e unidade temporal.
+- Falácia ecológica e MAUP não são detalhes: a primeira limita o que se pode afirmar, a segunda obriga a declarar o recorte.
+- Todo indicador tem cinco componentes; integrar dados é garantir que numerador e denominador compartilhem lugar e período.
+- Três chaves — código IBGE, semana epidemiológica e competência mensal — resolvem a maior parte das junções.
+- Dado bruto não se edita: o que se guarda é o script que o transforma.

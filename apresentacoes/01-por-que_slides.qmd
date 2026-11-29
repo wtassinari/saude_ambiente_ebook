@@ -1,0 +1,161 @@
+---
+title: "Saúde e ambiente: integrar dados para decidir"
+subtitle: "Saúde e Ambiente no R — Módulo 1"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## A pergunta-guia
+
+<div style="font-size: 80%;">
+
+- As internações respiratórias aumentam quando há mais focos de queimada?
+- A resposta exige combinar **espaço** e **tempo**.
+- Fontes: INPE, DATASUS, IBGE e reanálise do NASA POWER.
+- O desafio central é construir um denominador comum.
+
+</div>
+
+## O que é uma análise ecológica { .smaller }
+
+- A unidade de observação é um agregado: município, bairro ou região.
+- Exemplo: Seropédica, setembro de 2021, com eventos agregados.
+- Mede-se contagem, taxa ou prevalência da área.
+- A população sob risco torna o denominador indispensável.
+
+| Aspecto | Individual | Ecológico |
+|:--|:--|:--|
+| Unidade | Pessoa | Área × tempo |
+| Exposição | Endereço, hábito | Média ou máximo da área |
+| Vantagem | Confundimento individual | Cobertura territorial |
+| Risco | Amostra limitada | Falácia ecológica e MAUP |
+
+## Duas armadilhas
+
+<div style="font-size: 80%;">
+
+- **Falácia ecológica:** associação entre áreas não prova efeito em indivíduos.
+- Formulação correta: “municípios com mais focos apresentaram taxas mais altas”.
+- **MAUP:** o resultado muda conforme bairro, município ou região de saúde.
+- Não existe recorte neutro; existe recorte adequado à pergunta.
+
+</div>
+
+## Desenhos e perguntas { .smaller }
+
+| Desenho | Pergunta | Unidade | Medida típica |
+|:--|:--|:--|:--|
+| Exploratório | Onde e quando concentra? | Área × tempo | Taxa, mapa |
+| Transversal ecológico | Áreas mais expostas têm mais desfecho? | Área | Correlação, regressão |
+| Série temporal | A exposição antecede o desfecho? | Área × tempo | Tendência, defasagem |
+| Painel | A associação persiste controlando área e tempo? | Área × tempo | Efeitos fixos |
+
+## Indicadores: uma fração explícita
+
+$$\text{Taxa}_{i,t}=\frac{\text{numerador}_{i,t}}{\text{população}_{i,t}}\times 10^k$$
+
+- **Numerador:** internações, óbitos, notificações ou focos.
+- **Denominador:** população sob risco no mesmo espaço e tempo.
+- **Geografia:** código IBGE do município.
+- **Tempo:** dia, semana epidemiológica, mês ou ano.
+- **Fonte:** sistema, versão e data de acesso.
+
+```r
+indicador <- dados |>
+  summarise(numerador = sum(eventos),
+            denominador = first(populacao)) |>
+  mutate(taxa = 100000 * numerador / denominador)
+```
+
+## Medidas e cuidados
+
+<div style="font-size: 80%;">
+
+- Taxa bruta: casos / população × escala.
+- Taxa padronizada: necessária quando estruturas etárias diferem.
+- RMP/SMR: óbitos observados / esperados; útil em áreas pequenas.
+- Razão de taxas ecológica não é risco relativo individual.
+- Correlação é sensível a outliers e à escala de agregação.
+
+</div>
+
+## O eixo temporal importa
+
+- A agregação mensal pode esconder a defasagem entre exposição e desfecho.
+- Fogo em setembro e internações em outubro exigem testar defasagem.
+- A série anual esconde sazonalidade.
+- Agregar em outra escala pode até inverter o sinal da associação.
+
+## As cinco perguntas antes do download
+
+<div style="font-size: 80%;">
+
+1. **Quem produz?** Qual instituição e finalidade?
+2. **O que mede?** Evento ou estado?
+3. **Qual granularidade?** Espaço, tempo e agregações prévias.
+4. **Qual cobertura?** Há subnotificação ou territórios ausentes?
+5. **Como atualiza?** O dado sofre revisão retroativa?
+
+</div>
+
+## Chaves de integração
+
+- **Código IBGE:** conecta saúde, IBGE e malhas geográficas.
+- **Semana epidemiológica:** formato `AAAASS`; não divida a semana por 4,33.
+- **Competência mensal:** formato `AAAAMM`, comum no SIH e no SIA.
+- A junção só é válida quando espaço e tempo coincidem.
+
+```r
+library(dplyr)
+
+painel <- saude |>
+  left_join(populacao, by = c("id_municipio", "ano_mes")) |>
+  mutate(taxa_10000 = 10000 * internacoes / populacao)
+```
+
+## Um projeto reprodutível
+
+```r
+library(here)
+
+arquivo <- here("dados", "brutos", "focos_rj.csv")
+sessao <- sessionInfo()
+renv::init()
+```
+
+- Use um projeto, não um script solto.
+- Prefira caminhos relativos à raiz.
+- Registre sessão e versões dos pacotes.
+- Nunca edite `dados/brutos/`; corrija o script de transformação.
+
+## Para praticar
+
+<div style="font-size: 80%;">
+
+- Escolha um indicador municipal e descreva numerador, denominador, espaço, tempo e fonte.
+- Verifique se a fonte publica o dado nessa mesma granularidade.
+- Compare uma taxa bruta com uma taxa padronizada e registre a limitação.
+
+</div>
+
+## Resumo
+
+- A análise ecológica observa áreas no tempo e sustenta a vigilância ambiental.
+- Falácia ecológica e MAUP limitam a interpretação e exigem recortes declarados.
+- Todo indicador precisa de numerador, denominador, espaço, tempo e fonte.
+- IBGE, semana epidemiológica e competência mensal são chaves de integração.
+- Reprodutibilidade depende de dados brutos preservados e scripts versionados.
+
+Próximo módulo: o ecossistema de pacotes e fontes de dados.

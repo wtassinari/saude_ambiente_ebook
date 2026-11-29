@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt-BR" xml:lang="pt-BR"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Material do curso Saúde e Ambiente no R: acesso, manipulação, integração e análise exploratória de dados de saúde em nível ecológico e de dados ambientais, com os pacotes microdatasus, queimadasR, datazoom.amazonia, sidrar e censobr.">
+
+<title>7&nbsp; População e indicadores sociais: sidrar e censobr – Saúde e Ambiente no R</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./08-agregar.html" rel="next">
+<link href="./06-amazonia.html" rel="prev">
+<link href="./figuras/icone.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-aced932c6eb97d642153b8e218288f9f.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-aced932c6eb97d642153b8e218288f9f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-aced932c6eb97d642153b8e218288f9f.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-cbfbf880d63fd1673fb355ece9d1a498.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-98303b32275783db1c19d739a3328d59.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-cbfbf880d63fd1673fb355ece9d1a498.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Saúde e Ambiente no R</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Procurar"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Alternar de navegação" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-slides" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Slides</span>
+    </a>
+    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-menu-slides">    
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/01-por-que_slides.html">
+ <span class="dropdown-text">1. Por que integrar</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/02-r-do-zero_slides.html">
+ <span class="dropdown-text">2. O R do zero</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/03-fontes_slides.html">
+ <span class="dropdown-text">3. Fontes e pacotes</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/04-microdatasus_slides.html">
+ <span class="dropdown-text">4. microdatasus</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/05-queimadas_slides.html">
+ <span class="dropdown-text">5. queimadasR</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/06-amazonia_slides.html">
+ <span class="dropdown-text">6. datazoom.amazonia</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/07-sociais_slides.html">
+ <span class="dropdown-text">7. sidrar e censobr</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/08-agregar_slides.html">
+ <span class="dropdown-text">8. Agregar</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/09-painel_slides.html">
+ <span class="dropdown-text">9. O painel</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/10-series_slides.html">
+ <span class="dropdown-text">10. Séries temporais</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/11-mapas_slides.html">
+ <span class="dropdown-text">11. Mapas temáticos</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/12-caso_slides.html">
+ <span class="dropdown-text">12. Estudo de caso</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./apresentacoes/13-trabalho_slides.html">
+ <span class="dropdown-text">13. Trabalho final</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/wtassinari/saude_ambiente_ebook"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+    <div class="dropdown">
+      <a href="" title="Share" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Share"><i class="bi bi-share"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item quarto-navbar-tools-item" href="https://twitter.com/intent/tweet?url=|url|">
+              <i class="bi bi-twitter pe-1"></i>
+            Twitter
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item quarto-navbar-tools-item" href="https://www.facebook.com/sharer/sharer.php?u=|url|">
+              <i class="bi bi-facebook pe-1"></i>
+            Facebook
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item quarto-navbar-tools-item" href="https://www.linkedin.com/sharing/share-offsite/?url=|url|">
+              <i class="bi bi-linkedin pe-1"></i>
+            LinkedIn
+            </a>
+          </li>
+      </ul>
+    </div>
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Alternar modo escuro"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-microdatasus.html">Parte II — Baixando os dados</a></li><li class="breadcrumb-item"><a href="./07-sociais.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">População e indicadores sociais: sidrar e censobr</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bem-vindo</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte I — Começando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-por-que.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Saúde e ambiente: por que e como integrar dados</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-r-do-zero.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O R do zero: o mínimo para começar</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-fontes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Fontes e pacotes: o mapa antes do código</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte II — Baixando os dados</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-microdatasus.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Óbitos e dengue com o microdatasus</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-queimadas.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Fogo: focos de queimada com o queimadasR</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-amazonia.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Amazônia: desmatamento e uso do solo com o datazoom.amazonia</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-sociais.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">População e indicadores sociais: sidrar e censobr</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte III — Integrando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-agregar.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Agregar: de cada fonte para município-mês</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-painel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">O painel: denominador, validação e documentação</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte IV — Explorando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-series.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Séries temporais: ritmo, tendência e defasagem</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-mapas.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Mapas temáticos: onde o problema se concentra</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-caso.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Estudo de caso: dengue, fogo e clima no Rio de Janeiro</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Parte V — Fechando</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Alternar seção">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-trabalho.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Trabalho final</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-referencias.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Referências</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Neste Capítulo</h2>
+   
+  <ul>
+  <li><a href="#por-que-indicadores-sociais-entram-na-conta" id="toc-por-que-indicadores-sociais-entram-na-conta" class="nav-link active" data-scroll-target="#por-que-indicadores-sociais-entram-na-conta"><span class="header-section-number">7.1</span> Por que indicadores sociais entram na conta</a></li>
+  <li><a href="#quatro-pacotes-um-problema" id="toc-quatro-pacotes-um-problema" class="nav-link" data-scroll-target="#quatro-pacotes-um-problema"><span class="header-section-number">7.2</span> Quatro pacotes, um problema</a></li>
+  <li><a href="#o-erro-de-usar-o-pacote-mais-completo" id="toc-o-erro-de-usar-o-pacote-mais-completo" class="nav-link" data-scroll-target="#o-erro-de-usar-o-pacote-mais-completo"><span class="header-section-number">7.3</span> O erro de usar o pacote “mais completo”</a></li>
+  <li><a href="#sidrar-consultando-o-sidra-por-código-de-tabela" id="toc-sidrar-consultando-o-sidra-por-código-de-tabela" class="nav-link" data-scroll-target="#sidrar-consultando-o-sidra-por-código-de-tabela"><span class="header-section-number">7.4</span> sidrar: consultando o SIDRA por código de tabela</a>
+  <ul class="collapse">
+  <li><a href="#só-o-que-interessa-os-municípios-do-rio" id="toc-só-o-que-interessa-os-municípios-do-rio" class="nav-link" data-scroll-target="#só-o-que-interessa-os-municípios-do-rio"><span class="header-section-number">7.4.1</span> Só o que interessa: os municípios do Rio</a></li>
+  </ul></li>
+  <li><a href="#renda-uma-tabela-com-classificação" id="toc-renda-uma-tabela-com-classificação" class="nav-link" data-scroll-target="#renda-uma-tabela-com-classificação"><span class="header-section-number">7.5</span> Renda: uma tabela com classificação</a></li>
+  <li><a href="#média-ou-mediana" id="toc-média-ou-mediana" class="nav-link" data-scroll-target="#média-ou-mediana"><span class="header-section-number">7.6</span> Média ou mediana?</a></li>
+  <li><a href="#juntando-ao-município" id="toc-juntando-ao-município" class="nav-link" data-scroll-target="#juntando-ao-município"><span class="header-section-number">7.7</span> Juntando ao município</a></li>
+  <li><a href="#censobr-quando-o-censo-é-a-fonte-certa" id="toc-censobr-quando-o-censo-é-a-fonte-certa" class="nav-link" data-scroll-target="#censobr-quando-o-censo-é-a-fonte-certa"><span class="header-section-number">7.8</span> censobr: quando o Censo é a fonte certa</a></li>
+  <li><a href="#quando-vale-a-pena-usar-o-censobr" id="toc-quando-vale-a-pena-usar-o-censobr" class="nav-link" data-scroll-target="#quando-vale-a-pena-usar-o-censobr"><span class="header-section-number">7.9</span> Quando vale a pena usar o censobr</a></li>
+  <li><a href="#pnadcibge-e-pnsibge-microdados-com-desenho-amostral" id="toc-pnadcibge-e-pnsibge-microdados-com-desenho-amostral" class="nav-link" data-scroll-target="#pnadcibge-e-pnsibge-microdados-com-desenho-amostral"><span class="header-section-number">7.10</span> PNADcIBGE e PNSIBGE: microdados com desenho amostral</a></li>
+  <li><a href="#três-armadilhas-que-custam-análise" id="toc-três-armadilhas-que-custam-análise" class="nav-link" data-scroll-target="#três-armadilhas-que-custam-análise"><span class="header-section-number">7.11</span> Três armadilhas que custam análise</a></li>
+  <li><a href="#resumo-do-capítulo" id="toc-resumo-do-capítulo" class="nav-link" data-scroll-target="#resumo-do-capítulo"><span class="header-section-number">7.12</span> Resumo do capítulo</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-microdatasus.html">Parte II — Baixando os dados</a></li><li class="breadcrumb-item"><a href="./07-sociais.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">População e indicadores sociais: sidrar e censobr</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">População e indicadores sociais: sidrar e censobr</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Dica</span>Objetivos do capítulo
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Ao final deste capítulo, você deverá ser capaz de: - Explicar por que população e renda entram em um estudo de saúde ambiental; - Escolher entre <code>sidrar</code>, <code>censobr</code>, <code>PNADcIBGE</code> e <code>PNSIBGE</code> sabendo o que cada um entrega; - Baixar população e rendimento domiciliar por município com o <code>sidrar</code>; - Usar o <code>censobr</code> quando a fonte certa é o Censo; - Evitar as armadilhas de ano, unidade monetária e nível geográfico.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>Slides do Capítulo 7
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><a href="apresentacoes/07-sociais_slides.html" target="_blank">Clique aqui para acessar a apresentação</a></p>
+</div>
+</div>
+<section id="por-que-indicadores-sociais-entram-na-conta" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="por-que-indicadores-sociais-entram-na-conta"><span class="header-section-number">7.1</span> Por que indicadores sociais entram na conta</h2>
+<p>Um número de casos não diz muita coisa sozinho. Cem casos em Niterói e cem casos em Silva Jardim não são o mesmo problema: a população é diferente, a rede de diagnóstico é diferente, a renda é diferente.</p>
+<p>Os indicadores sociais entram em três papéis distintos, e vale saber qual é o seu caso:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Papel</th>
+<th style="text-align: left;">Exemplo</th>
+<th style="text-align: left;">O que fazer com ele</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Denominador</strong></td>
+<td style="text-align: left;">População residente</td>
+<td style="text-align: left;">Divide os casos e produz uma taxa comparável</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Confundidor</strong></td>
+<td style="text-align: left;">Renda, saneamento</td>
+<td style="text-align: left;">Controla na análise, porque afeta exposição e desfecho</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Contexto</strong></td>
+<td style="text-align: left;">IDH, escolaridade</td>
+<td style="text-align: left;">Descreve o território; entra na discussão, não no modelo</td>
+</tr>
+</tbody>
+</table>
+<p>Sem denominador não existe taxa; sem controle de renda, a associação entre fogo e doença pode estar medindo outra coisa (municípios mais pobres queimam mais e adoecem mais por motivos que não passam pelo fogo).</p>
+</section>
+<section id="quatro-pacotes-um-problema" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="quatro-pacotes-um-problema"><span class="header-section-number">7.2</span> Quatro pacotes, um problema</h2>
+<p>Existem quatro pacotes consolidados para dados sociais do IBGE. Eles não competem: entregam coisas diferentes, em níveis geográficos diferentes. Testamos os quatro com dados reais, no mesmo computador:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Pacote</th>
+<th style="text-align: left;">O que entrega</th>
+<th style="text-align: left;">Nível geográfico</th>
+<th style="text-align: left;">Download</th>
+<th style="text-align: left;">Dificuldade</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>sidrar</code></strong></td>
+<td style="text-align: left;">Tabelas agregadas do SIDRA (população, renda, PIB, saneamento)</td>
+<td style="text-align: left;"><strong>município</strong></td>
+<td style="text-align: left;">nenhum (consulta API, ~3 s)</td>
+<td style="text-align: left;">baixa</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>censobr</code></strong></td>
+<td style="text-align: left;">Microdados do Censo (2010 e 2022) em Parquet</td>
+<td style="text-align: left;">setor censitário (2010)</td>
+<td style="text-align: left;">~1 GB por tabela, com cache</td>
+<td style="text-align: left;">média</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>PNADcIBGE</code></strong></td>
+<td style="text-align: left;">Microdados da PNAD Contínua trimestral</td>
+<td style="text-align: left;">UF e regiões metropolitanas</td>
+<td style="text-align: left;">~200 MB por trimestre</td>
+<td style="text-align: left;">alta</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>PNSIBGE</code></strong></td>
+<td style="text-align: left;">Microdados da PNS (saúde)</td>
+<td style="text-align: left;">UF e grandes regiões</td>
+<td style="text-align: left;">~100 MB por edição</td>
+<td style="text-align: left;">alta</td>
+</tr>
+</tbody>
+</table>
+<p>Para o nosso problema — município × mês — a resposta é clara: <strong><code>sidrar</code></strong>. Ele devolve a tabela já agregada no nível municipal, em segundos, sem baixar arquivo nenhum. O <code>censobr</code> entra quando precisamos de detalhe intraurbano (setor censitário) ou de variáveis que só o Censo tem. Os dois últimos exigem desenho amostral (<code>survey</code>) e não produzem estimativa municipal — ficam para quem vai trabalhar com microdados.</p>
+</section>
+<section id="o-erro-de-usar-o-pacote-mais-completo" class="level2 box-dica2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="o-erro-de-usar-o-pacote-mais-completo"><span class="header-section-number">7.3</span> O erro de usar o pacote “mais completo”</h2>
+<p>É tentador começar pelo <code>PNADcIBGE</code> porque “tem mais variáveis”. Só que a PNAD Contínua não tem representatividade municipal: qualquer número por município seria inventado. Escolher o pacote é escolher o nível geográfico — e o nível geográfico é decidido pela pergunta, não pelo pacote.</p>
+</section>
+<section id="sidrar-consultando-o-sidra-por-código-de-tabela" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="sidrar-consultando-o-sidra-por-código-de-tabela"><span class="header-section-number">7.4</span> sidrar: consultando o SIDRA por código de tabela</h2>
+<p>O SIDRA é o banco de tabelas agregadas do IBGE. Cada tabela tem um número, e cada número tem variáveis e classificações. O <code>sidrar</code> monta a chamada da API a partir de uma “URL” no padrão do SIDRA.</p>
+<p>A estrutura é sempre a mesma:</p>
+<pre><code>/t/&lt;tabela&gt;/n&lt;nível&gt;/&lt;locais&gt;/v/&lt;variáveis&gt;/p/&lt;período&gt;</code></pre>
+<ul>
+<li><code>t/6579</code> — a tabela;</li>
+<li><code>n6</code> — nível municipal (6 = município; 3 = estado; 1 = Brasil);</li>
+<li><code>all</code> ou a lista de códigos — quais municípios;</li>
+<li><code>v/9324</code> — qual variável da tabela;</li>
+<li><code>p/2021</code> — qual ano.</li>
+</ul>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(sidrar)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyr)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readr)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(here)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># População residente estimada, todos os municípios do Brasil, 2021</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>pop_br <span class="ot">&lt;-</span> <span class="fu">get_sidra</span>(<span class="at">api =</span> <span class="st">"/t/6579/n6/all/v/9324/p/2021"</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># O que veio?</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(pop_br)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A resposta vem “larga”, com nomes de coluna compridos. Vale sempre olhar as primeiras linhas antes de seguir:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>pop_br <span class="sc">|&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="st">`</span><span class="at">Município (Código)</span><span class="st">`</span>, <span class="st">`</span><span class="at">Município</span><span class="st">`</span>, Valor) <span class="sc">|&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">head</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="só-o-que-interessa-os-municípios-do-rio" class="level3" data-number="7.4.1">
+<h3 data-number="7.4.1" class="anchored" data-anchor-id="só-o-que-interessa-os-municípios-do-rio"><span class="header-section-number">7.4.1</span> Só o que interessa: os municípios do Rio</h3>
+<p>Baixar o Brasil inteiro é rápido, mas o curso trabalha com o Rio de Janeiro. Duas formas de recortar: pedir só os códigos desejados na chamada, ou filtrar depois. A primeira é mais eficiente; a segunda é mais fácil de ler.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Os 92 municípios do Rio, a partir da lista que já está no projeto</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>municipios <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="fu">here</span>(<span class="st">"dados"</span>, <span class="st">"brutos"</span>, <span class="st">"municipios_rj.csv"</span>),</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>                       <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>codigos <span class="ot">&lt;-</span> <span class="fu">paste</span>(<span class="fu">sprintf</span>(<span class="st">"%07d"</span>, <span class="fu">as.integer</span>(municipios<span class="sc">$</span>id_municipio)),</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>                 <span class="at">collapse =</span> <span class="st">","</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>pop_rj <span class="ot">&lt;-</span> <span class="fu">get_sidra</span>(<span class="at">api =</span> <span class="fu">sprintf</span>(<span class="st">"/t/6579/n6/%s/v/9324/p/2021"</span>, codigos))</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>pop_rj <span class="sc">|&gt;</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="at">id_municipio =</span> <span class="st">`</span><span class="at">Município (Código)</span><span class="st">`</span>,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>         <span class="at">municipio    =</span> <span class="st">`</span><span class="at">Município</span><span class="st">`</span>,</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>         <span class="at">populacao    =</span> Valor) <span class="sc">|&gt;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">head</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Repare no <code>sprintf("%07d", ...)</code>: o código do IBGE tem <strong>sete dígitos</strong>, e municípios como Silva Jardim (<code>3305604</code>) não têm problema, mas vários começam com zero quando o código é lido como número. <code>sprintf</code> recoloca os zeros à esquerda. É a mesma armadilha discutida no capítulo 8.</p>
+</section>
+</section>
+<section id="renda-uma-tabela-com-classificação" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="renda-uma-tabela-com-classificação"><span class="header-section-number">7.5</span> Renda: uma tabela com classificação</h2>
+<p>A tabela 10295 traz o rendimento domiciliar per capita do Censo 2022 — a variável mais útil para controlar desigualdade entre municípios. Ela tem duas variáveis de interesse:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Código</th>
+<th style="text-align: left;">Variável</th>
+<th style="text-align: left;">Unidade</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">13431</td>
+<td style="text-align: left;">Rendimento nominal <strong>médio</strong> mensal domiciliar per capita</td>
+<td style="text-align: left;">R$</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">13534</td>
+<td style="text-align: left;">Rendimento nominal <strong>mediano</strong> mensal domiciliar per capita</td>
+<td style="text-align: left;">R$</td>
+</tr>
+</tbody>
+</table>
+<p>E três classificações (sexo, cor ou raça, grupo de idade). Para o indicador municipal, usamos a linha “Total” nas três — caso contrário, viriam dezenas de linhas por município.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>renda_bruta <span class="ot">&lt;-</span> <span class="fu">get_sidra</span>(</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">api =</span> <span class="fu">sprintf</span>(<span class="st">"/t/10295/n6/%s/v/13431,13534/p/2022"</span>, codigos)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>renda <span class="ot">&lt;-</span> renda_bruta <span class="sc">|&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Sexo <span class="sc">==</span> <span class="st">"Total"</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>         <span class="st">`</span><span class="at">Cor ou raça</span><span class="st">`</span> <span class="sc">==</span> <span class="st">"Total"</span>,</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>         <span class="st">`</span><span class="at">Grupo de idade</span><span class="st">`</span> <span class="sc">==</span> <span class="st">"Total"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">id_municipio =</span> <span class="st">`</span><span class="at">Município (Código)</span><span class="st">`</span>,</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">variavel     =</span> <span class="fu">ifelse</span>(<span class="st">`</span><span class="at">Variável (Código)</span><span class="st">`</span> <span class="sc">==</span> <span class="st">"13431"</span>, <span class="st">"media"</span>, <span class="st">"mediana"</span>),</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">valor        =</span> <span class="fu">as.numeric</span>(Valor)</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> variavel, <span class="at">values_from =</span> valor)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>renda <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>pivot_wider()</code> transforma duas linhas (média e mediana) em duas colunas. É o oposto de <code>pivot_longer()</code>, que usamos no capítulo 5 para agregar focos.</p>
+</section>
+<section id="média-ou-mediana" class="level2 box-dica" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="média-ou-mediana"><span class="header-section-number">7.6</span> Média ou mediana?</h2>
+<p>A média é puxada por poucos domicílios muito ricos; a mediana descreve melhor o domicílio típico. Em municípios pequenos com muita desigualdade, as duas contam histórias diferentes. Use a mediana para descrever o “município típico” e a média quando precisar comparar com estudos que usam essa medida — e diga no método qual foi usada.</p>
+</section>
+<section id="juntando-ao-município" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="juntando-ao-município"><span class="header-section-number">7.7</span> Juntando ao município</h2>
+<p>Com população e renda em mãos, a junção é uma linha — desde que as chaves sejam do mesmo tipo.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>indicadores <span class="ot">&lt;-</span> municipios <span class="sc">|&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="at">id_municipio =</span> <span class="fu">sprintf</span>(<span class="st">"%07d"</span>, <span class="fu">as.integer</span>(id_municipio)),</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>            municipio) <span class="sc">|&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(renda, <span class="at">by =</span> <span class="st">"id_municipio"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(municipio)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Nenhum município pode ficar sem renda</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(indicadores<span class="sc">$</span>media))</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>O resultado é uma tabela de 92 linhas, uma por município, pronta para entrar no painel. O script <code>R/04-indicadores-sociais.R</code> faz exatamente esse caminho e grava <code>dados/processados/indicadores_sociais.rds</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># O arquivo já preparado pelo script do projeto</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>sociais <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">here</span>(<span class="st">"dados"</span>, <span class="st">"processados"</span>, <span class="st">"indicadores_sociais.rds"</span>))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>sociais <span class="sc">|&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Renda média (R$)</span><span class="st">`</span>   <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(renda_media_percapita), <span class="dv">0</span>),</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Renda mediana (R$)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">median</span>(renda_mediana_percapita), <span class="dv">0</span>),</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Maior média</span><span class="st">`</span>        <span class="ot">=</span> municipio[<span class="fu">which.max</span>(renda_media_percapita)],</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Menor média</span><span class="st">`</span>        <span class="ot">=</span> municipio[<span class="fu">which.min</span>(renda_media_percapita)]</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A diferença entre o maior e o menor município é de mais de quatro vezes. Qualquer análise que ignore isso está comparando realidades que não são comparáveis.</p>
+</section>
+<section id="censobr-quando-o-censo-é-a-fonte-certa" class="level2" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="censobr-quando-o-censo-é-a-fonte-certa"><span class="header-section-number">7.8</span> censobr: quando o Censo é a fonte certa</h2>
+<p>O <code>censobr</code> lê os microdados do Censo direto de um repositório em nuvem, sem passar pelo FTP do IBGE. A interface é a mais simples de todas: uma função por tema.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(censobr)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># População por município (Censo 2010)</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>pop_2010 <span class="ot">&lt;-</span> <span class="fu">read_population</span>(<span class="at">year =</span> <span class="dv">2010</span>, <span class="at">showProgress =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Duas coisas importantes que descobrimos testando:</p>
+<ol type="1">
+<li><strong>2010 tem <code>code_muni</code></strong> — dá para agregar por município e até por setor censitário. São ~20 milhões de linhas: funciona, mas pesa.</li>
+<li><strong>2022, na versão pública, não tem <code>code_muni</code></strong> — só região e estado. O IBGE libera o dado completo de 2022 sob acesso controlado, e o próprio pacote avisa isso. Ou seja: para 2022 municipal, use o <code>sidrar</code> (tabela 4714), não o <code>censobr</code>.</li>
+</ol>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Agregando o Censo 2010 por município</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>pop_2010 <span class="sc">|&gt;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(code_muni) <span class="sc">|&gt;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">populacao =</span> <span class="fu">sum</span>(V0001, <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="quando-vale-a-pena-usar-o-censobr" class="level2 box-dica3" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="quando-vale-a-pena-usar-o-censobr"><span class="header-section-number">7.9</span> Quando vale a pena usar o censobr</h2>
+<p>Quando a pergunta é intraurbana: desigualdade entre bairros, saneamento por setor censitário, proximidade de fontes de poluição. Nesse caso o município é grosseiro demais, e o setor censitário é a unidade certa. Para o painel município-mês do curso, o <code>sidrar</code> resolve.</p>
+</section>
+<section id="pnadcibge-e-pnsibge-microdados-com-desenho-amostral" class="level2" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="pnadcibge-e-pnsibge-microdados-com-desenho-amostral"><span class="header-section-number">7.10</span> PNADcIBGE e PNSIBGE: microdados com desenho amostral</h2>
+<p>Os dois baixam microdados de pesquisas amostrais. A PNAD Contínua traz renda, trabalho e domicílio a cada trimestre; a PNS traz saúde, acesso e uso de serviços a cada três anos.</p>
+<p>O que você precisa saber antes de tentar:</p>
+<ul>
+<li><strong>Não produzem estimativa municipal.</strong> O desenho garante representatividade para UF e algumas regiões metropolitanas.</li>
+<li><strong>Exigem o pacote <code>survey</code>.</strong> Cada linha tem um peso amostral; ignorar o peso produz estimativa errada, mesmo que o número “apareça”.</li>
+<li><strong>O download é grande.</strong> Um trimestre da PNAD Contínua tem cerca de 200 MB comprimidos; a PNS, cerca de 100 MB.</li>
+</ul>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(PNADcIBGE)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Um trimestre da PNAD Contínua, com o desenho amostral preservado</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>pnad <span class="ot">&lt;-</span> <span class="fu">get_pnadc</span>(<span class="at">year =</span> <span class="dv">2022</span>, <span class="at">quarter =</span> <span class="dv">4</span>, <span class="at">vars =</span> <span class="fu">c</span>(<span class="st">"UF"</span>, <span class="st">"V2009"</span>, <span class="st">"VD4019"</span>))</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># A estimativa de renda média por UF precisa do desenho</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="fu">svyby</span>(<span class="sc">~</span>VD4019, <span class="sc">~</span>UF, <span class="fu">subset</span>(pnad, V2009 <span class="sc">&gt;=</span> <span class="dv">14</span>), svymean, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Se o seu objetivo é o painel municipal deste curso, você não precisa destes pacotes. Se o objetivo é estudar desigualdade de renda entre estados ou acesso a serviços de saúde por região, eles são a fonte correta — e aí o capítulo 8 não se aplica, porque a unidade de análise mudou.</p>
+</section>
+<section id="três-armadilhas-que-custam-análise" class="level2" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="três-armadilhas-que-custam-análise"><span class="header-section-number">7.11</span> Três armadilhas que custam análise</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Armadilha</th>
+<th style="text-align: left;">O que acontece</th>
+<th style="text-align: left;">Como evitar</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Ano diferente</strong></td>
+<td style="text-align: left;">População de 2021 com casos de 2023</td>
+<td style="text-align: left;">Use a população do ano do caso, ou interpole; registre a escolha</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Unidade monetária</strong></td>
+<td style="text-align: left;">Renda de 2010 comparada com 2022 sem deflacionar</td>
+<td style="text-align: left;">Deflacione pelo IPCA ou trabalhe com ranking/percentil</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Nível geográfico</strong></td>
+<td style="text-align: left;">PNAD usada como se fosse municipal</td>
+<td style="text-align: left;">Confira o nível antes de juntar; se não for município, não junte</td>
+</tr>
+</tbody>
+</table>
+<p>O terceiro é o mais grave e o mais silencioso: a junção “funciona” (não dá erro), mas o número não significa o que você acha que significa.</p>
+</section>
+<section id="resumo-do-capítulo" class="level2" data-number="7.12">
+<h2 data-number="7.12" class="anchored" data-anchor-id="resumo-do-capítulo"><span class="header-section-number">7.12</span> Resumo do capítulo</h2>
+<ul>
+<li>Indicadores sociais entram como denominador (população), confundidor (renda, saneamento) ou contexto (IDH).</li>
+<li><code>sidrar</code> é a via mais simples para município: consulta a API e devolve tabela pronta em segundos.</li>
+<li><code>censobr</code> serve para detalhe do Censo (setor censitário, 2010); em 2022 a versão pública não traz código de município.</li>
+<li><code>PNADcIBGE</code> e <code>PNSIBGE</code> são para microdados com desenho amostral, com estimativa por UF — não por município.</li>
+<li>Código IBGE é texto de sete dígitos: use <code>sprintf("%07d", ...)</code> para não perder zeros.</li>
+<li>Sempre declare o ano da população e da renda usadas, e a unidade monetária.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/wtassinari\.github\.io\/saude_ambiente_ebook\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./06-amazonia.html" class="pagination-link" aria-label="Amazônia: desmatamento e uso do solo com o datazoom.amazonia">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Amazônia: desmatamento e uso do solo com o datazoom.amazonia</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./08-agregar.html" class="pagination-link" aria-label="Agregar: de cada fonte para município-mês">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Agregar: de cada fonte para município-mês</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p><strong>Saúde e Ambiente no R</strong> — Prof.&nbsp;Wagner Tassinari (FIOCRUZ / UFRRJ)</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>Construído com <a href="https://quarto.org/">Quarto</a> · Licença <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

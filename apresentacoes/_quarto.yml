@@ -1,0 +1,19 @@
+project:
+  type: default
+  output-dir: ../docs/apresentacoes
+  lib-dir: site_libs
+  resources:
+    - logo-ini-fiocruz.png
+
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-copy: true
+    embed-resources: false
+    css: slides.css

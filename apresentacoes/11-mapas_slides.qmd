@@ -1,0 +1,187 @@
+---
+title: "Análise espacial exploratória com mapas temáticos"
+subtitle: "Saúde e Ambiente no R — Módulo 11"
+author: "Prof. Wagner Tassinari"
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    chalkboard: true
+    transition: convex
+    background-transition: fade
+    highlight-style: tango
+    code-background: true
+    code-line-numbers: false
+    code-copy: true
+    title-slide-attributes:
+      data-background-color: "#1f4e5f"
+---
+
+## O mapa como instrumento analítico
+
+<div style="font-size: 80%;">
+
+- Mapa temático não é apenas ilustração: é uma hipótese visualizada.
+- A pergunta 1: há estrutura espacial além do acaso?
+- A pergunta 2: onde estão os agrupamentos?
+- Base do capítulo: incidência de dengue em 2023 nos 92 municípios do Rio de Janeiro.
+
+</div>
+
+## Preparar a incidência
+
+- Some casos no ano e associe a população do município.
+- Mapeie taxa, não contagem bruta.
+- Mantenha a geometria como objeto `sf`.
+
+```r
+dados <- painel |>
+  filter(lubridate::year(ano_mes) == 2023) |>
+  summarise(casos = sum(casos),
+            populacao = first(populacao),
+            .by = id_municipio) |>
+  mutate(inc_dengue = 1e5 * casos / populacao) |>
+  left_join(malha, by = "id_municipio") |>
+  sf::st_as_sf()
+```
+
+## Classificação muda a mensagem { .smaller }
+
+| Método | Como divide | Quando usar |
+|:--|:--|:--|
+| Intervalos iguais | Divide a amplitude em partes iguais | Distribuição aproximadamente uniforme |
+| Quantis | Mesmo número de áreas por classe | Distribuição assimétrica |
+| Jenks | Minimiza variância dentro das classes | Padrões naturais |
+| Desvio-padrão | Classes em torno da média | Afastamento da média |
+
+## Três mapas, um dado
+
+- A incidência de dengue em 2023 é a mesma nos três mapas.
+- Intervalos iguais podem deixar quase todo o estado com uma cor.
+- Quantis facilitam comparação entre grupos de municípios.
+- Jenks destaca quebras internas da distribuição.
+- Declare o método: não existe classificação neutra.
+
+```r
+classificar <- function(x, metodo, n = 5) {
+  br <- classInt::classIntervals(x, n = n,
+                                  style = metodo)$brks
+  cut(x, breaks = br, include.lowest = TRUE)
+}
+```
+
+## Elementos de um mapa publicado
+
+- Título informativo e período de referência.
+- Legenda com unidade: casos por 100 mil.
+- Escala gráfica e orientação norte.
+- Fonte dos dados e da malha.
+- Projeção adequada para áreas.
+
+```r
+tmap::tm_shape(dados) +
+  tmap::tm_polygons("inc_dengue",
+    fill.scale = tmap::tm_scale_intervals(style = "quantile", n = 5)) +
+  tmap::tm_title("Incidência de dengue — RJ, 2023") +
+  tmap::tm_scalebar() + tmap::tm_compass() +
+  tmap::tm_credits("Fonte: InfoDengue; malha IBGE.")
+```
+
+## Cinco erros que invalidam a leitura
+
+<div style="font-size: 80%;">
+
+1. Mapear contagens: municípios grandes sempre parecem piores.
+2. Omitir denominador, unidade ou ano.
+3. Escolher a classificação apenas porque “fica bonita”.
+4. Ignorar instabilidade de áreas pequenas.
+5. Usar latitude/longitude em mapas de área sem projeção apropriada.
+
+</div>
+
+## Vizinhança é uma decisão
+
+| Critério | Definição | Vantagem | Limitação |
+|:--|:--|:--|:--|
+| Queen | Borda ou vértice compartilhado | Simples e interpretável | Ilhas podem ficar sem vizinhos |
+| Rook | Apenas borda compartilhada | Mais restritivo | Também exclui ilhas |
+| k mais próximos | Centroides mais próximos | Funciona com ilhas | Ignora forma das áreas |
+
+## Construir pesos espaciais
+
+- Toda autocorrelação espacial depende da matriz de pesos `W`.
+- Municípios sem vizinho exigem uma política explícita.
+- A vizinhança deve ser justificada e testada em sensibilidade.
+
+```r
+nb_q <- spdep::poly2nb(dados, queen = TRUE)
+nb_k <- spdep::knn2nb(
+  spdep::knearneigh(sf::st_centroid(dados), k = 4)
+)
+lw_q <- spdep::nb2listw(nb_q, style = "W", zero.policy = TRUE)
+```
+
+## Moran global: há estrutura espacial?
+
+- Moran I compara o valor de cada área com a média de seus vizinhos.
+- Próximo de +1: altos com altos e baixos com baixos.
+- Próximo de −1: padrão alternado, tipo “xadrez”.
+- Próximo de 0: aleatoriedade espacial.
+- A conclusão robusta deve sobreviver a mais de uma definição de vizinhança.
+
+```r
+moran_q <- spdep::moran.test(dados$inc_dengue, lw_q,
+                             zero.policy = TRUE)
+moran_q$estimate[1]  # Moran I calculado
+moran_q$p.value
+```
+
+## Diagrama de Moran e quadrantes
+
+<div style="font-size: 80%;">
+
+- Eixo horizontal: desvio da incidência do município.
+- Eixo vertical: média dos desvios dos vizinhos.
+- **HH:** alto-alto; **LL:** baixo-baixo.
+- **HL:** alto cercado de baixo; **LH:** baixo cercado de alto.
+- HH e LL indicam agrupamento; HL e LH, outliers espaciais.
+
+</div>
+
+## LISA: onde estão os agrupamentos
+
+- LISA calcula a contribuição local de cada município.
+- O teste de pseudo-significância separa padrões compatíveis com acaso.
+- O mapa identifica onde a incidência se concentra.
+- Não identifica por que o agrupamento existe.
+
+```r
+lisa <- spdep::localmoran(dados$inc_dengue, lw_q,
+                          zero.policy = TRUE)
+dados$p_lisa <- lisa[, "Pr(z != E(Ii))"]
+dados$cluster <- ifelse(dados$p_lisa < 0.05,
+                        "significativo", "não significativo")
+```
+
+## Taxas instáveis em áreas pequenas
+
+- Três casos em 8 mil habitantes produzem 37,5 por 100 mil.
+- O intervalo de confiança pode ser muito amplo: 8 a 110.
+- Soluções: suavização bayesiana empírica ou agregação regional.
+- Reduzir variância custa detalhe local; registre essa escolha.
+
+## Para praticar
+
+1. Refaça o mapa com `style = "equal"` e compare com quantis.
+2. Calcule Moran para densidade de focos por 1.000 km².
+3. Refaça o LISA com `k = 6` e conte municípios que mudam de categoria.
+
+## Resumo
+
+- Um mapa é hipótese visualizada; classificação e denominador mudam a leitura.
+- Contagens, áreas pequenas e projeções inadequadas podem enganar.
+- A matriz de vizinhança é uma decisão metodológica central.
+- Moran testa estrutura global; LISA localiza agrupamentos e outliers.
+- Agrupamento significativo mostra onde, não por quê; sensibilidade é essencial.
+
+Próximo módulo: estudo de caso — dengue, fogo e clima no Rio de Janeiro.
